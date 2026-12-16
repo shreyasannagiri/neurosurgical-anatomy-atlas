@@ -2,6 +2,8 @@
 
 An interactive 3D head-and-brain atlas for learning neurosurgical anatomy. It is built on the real 3T MRI and expert label map of one healthy volunteer, with the skull, arteries and cranial nerves fitted to the same head. Every structure you click is linked to axial, coronal and sagittal MRI views.
 
+**Live site: https://shreyasannagiri.github.io/neurosurgical-anatomy-atlas/**
+
 **For education only. Not for clinical use.**
 
 ## What's in it
@@ -20,6 +22,8 @@ python3 -m http.server 8765 --directory dist
 ```
 
 Then visit http://localhost:8765. It needs a browser with WebGL2 and DecompressionStream support.
+
+Pushing changes to `dist/` on `main` redeploys the live site automatically (`.github/workflows/pages.yml`).
 
 ## Rebuild from source
 
