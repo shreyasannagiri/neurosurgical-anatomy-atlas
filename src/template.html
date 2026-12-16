@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neurosurgical anatomy atlas</title>
+<meta name="claude:search" content="An interactive 3D neurosurgical anatomy atlas built from a real 3T MRI and an expert-labelled brain atlas, with the skull, arteries and nerves fitted around it. Rotate, peel and isolate gyri, nuclei, ventricles, vessels and skull bones, linked to real axial, coronal and sagittal MRI slices. Includes neurosurgical approach trajectories and an anatomy quiz, like a 3D anatomy app for neurosurgery.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0b0e13;--panel:#12161d;--panel2:#181d26;--line:#262d39;--ink:#e9edf3;--mute:#9aa4b2;--dim:#6b7584;--acc:#ff6a4d;--sel:#ffd34d;--ax:#ff6a55;--cor:#5fb3ff;--sag:#f2c14e;--ok:#4fd08b;--bad:#ff5d5d;--r:10px}
+:root[data-theme=light]{color-scheme:light;--bg:#eef1f5;--panel:#ffffff;--panel2:#f4f6f9;--line:#dde2e9;--ink:#141922;--mute:#525d6c;--dim:#7d8796}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Figtree,system-ui,-apple-system,Segoe UI,sans-serif;overflow:hidden}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 11px;min-height:34px}
+button:hover{border-color:#3a4456}
+button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--sel);outline-offset:2px}
+a{color:#7cc4ff}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:12px}
+header{height:52px;display:flex;align-items:center;gap:14px;padding:0 14px;border-bottom:1px solid var(--line);background:var(--panel)}
+.brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:17px;white-space:nowrap}
+.brand svg{flex:none}
+nav{display:flex;gap:4px}
+nav button{background:none;border-color:transparent;color:var(--mute);font-weight:600}
+nav button.on{background:var(--panel2);border-color:var(--line);color:var(--ink)}
+.grow{flex:1}
+#q{width:min(320px,30vw);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 11px;font-size:16px}
+main{height:calc(100% - 52px);display:grid;grid-template-columns:minmax(0,1fr) 370px}
+#center{display:grid;grid-template-rows:minmax(0,1fr) auto;min-height:0;border-right:1px solid var(--line)}
+#stage{position:relative;overflow:hidden;background:radial-gradient(120% 90% at 50% 40%,#2a3340 0%,#161b23 55%,#0b0e13 100%);touch-action:none}
+:root[data-theme=light] #stage{background:radial-gradient(120% 90% at 50% 40%,#3a4452 0%,#1e242d 60%,#12161c 100%)}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block}
+#over{position:absolute;inset:0;pointer-events:none}
+.float{position:absolute;display:flex;gap:6px;pointer-events:auto}
+.float button,.float select{background:rgba(18,22,29,.82);backdrop-filter:blur(6px);border-color:rgba(255,255,255,.08);color:#e9edf3}
+.float button.on{background:var(--acc);border-color:var(--acc)}
+#tools{left:12px;top:12px;flex-direction:column}
+#tools button{width:42px;height:42px;padding:0;display:grid;place-items:center}
+#views{right:12px;top:12px;flex-wrap:wrap;justify-content:flex-end;max-width:260px}
+#views button{min-width:38px;padding:4px 8px;font-weight:600;font-size:13px}
+#layerbox{left:50%;transform:translateX(-50%);bottom:10px;flex-direction:column;align-items:stretch;gap:2px;background:rgba(18,22,29,.82);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:4px 12px 6px;width:min(600px,calc(100% - 20px));color:#e9edf3}
+#layerbox .row{display:flex;align-items:center;gap:10px}
+#layerbox input[type=range]{flex:1;accent-color:var(--acc);height:26px}
+#layerticks{display:grid;grid-template-columns:repeat(6,1fr);font-size:12px;color:#aab3c0;text-align:center;line-height:1.2}
+#layerticks span.on{color:#fff;font-weight:600}
+#layerbox label{font-size:13px;color:#c5ccd6;display:flex;align-items:center;gap:6px;white-space:nowrap}
+#slicerow{flex-wrap:wrap;gap:8px;margin-top:4px;padding-top:4px;border-top:1px solid rgba(255,255,255,.08)}
+#slicerow .seg2 button{min-height:28px}
+#slicerow .seg2{border-color:rgba(255,255,255,.1)}
+#slicerow .seg2 button{background:transparent;color:#d5dbe4;padding:4px 9px}
+#slicerow .seg2 button.on{background:var(--acc);color:#fff}
+#tip{position:absolute;pointer-events:none;background:rgba(10,12,16,.92);color:#fff;border:1px solid rgba(255,255,255,.12);padding:4px 9px;border-radius:7px;font-size:13px;white-space:nowrap;display:none;z-index:4}
+#pin{position:absolute;left:0;top:0;pointer-events:none;display:none}
+#pin .dot{position:absolute;width:10px;height:10px;border-radius:50%;background:var(--sel);box-shadow:0 0 0 3px rgba(255,211,77,.35);transform:translate(-50%,-50%)}
+#pin .lbl{position:absolute;background:rgba(10,12,16,.92);color:#fff;border:1px solid var(--sel);border-radius:8px;padding:5px 10px;font-weight:600;font-size:14px;white-space:nowrap;transform:translate(14px,-130%)}
+#pin svg{position:absolute;left:0;top:0;overflow:visible}
+#dock{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));height:min(34vh,330px);background:#000;border-top:1px solid var(--line);position:relative}
+#dock.off{display:none}
+.mv{position:relative;overflow:hidden;border-right:1px solid #1d232c;touch-action:none}
+.mv:last-child{border-right:0}
+.mv canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:crosshair}
+.mv .hd{position:absolute;left:8px;top:6px;font-size:12px;color:#cdd5df;pointer-events:none;font-family:"JetBrains Mono",monospace}
+.mv .hd b{font-family:Figtree,sans-serif;font-size:13px}
+.mv .ctl{position:absolute;right:6px;top:6px;display:flex;gap:4px}
+.mv .ctl button{min-height:28px;padding:0 8px;background:rgba(18,22,29,.85);color:#e9edf3;border-color:rgba(255,255,255,.1);font-size:13px}
+.mv.max{position:absolute;inset:0;z-index:3;border:0}
+#dockbar{position:absolute;left:50%;transform:translateX(-50%);bottom:6px;z-index:4;display:flex;gap:4px;background:rgba(18,22,29,.85);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:4px}
+#dockbar button{min-height:28px;padding:0 9px;font-size:13px;background:transparent;border-color:transparent;color:#cdd5df}
+#dockbar button.on{background:var(--acc);color:#fff}
+#pv{display:none}
+#dockbar label{display:flex;align-items:center;gap:5px;font-size:12px;color:#cdd5df;padding:0 6px}
+#dockbar input{width:70px;accent-color:var(--acc)}
+aside{overflow:auto;background:var(--panel);padding:14px 14px 40px}
+aside h2{font-size:20px;line-height:1.15;margin:0 0 6px}
+aside h3{font-size:13px;color:var(--mute);font-weight:600;margin:18px 0 8px}
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:var(--r);padding:12px 13px;margin-bottom:12px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px}
+.chip{font-size:12px;padding:2px 8px;border-radius:20px;background:var(--panel);border:1px solid var(--line);color:var(--mute);display:inline-flex;align-items:center;gap:5px}
+.chip i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 6px}
+.acts button{font-size:13px;min-height:32px;padding:4px 10px}
+p{margin:6px 0}
+.pearl{border-left:3px solid var(--acc);padding-left:10px;margin-top:10px}
+.def{color:#ff9a8a;font-size:14px;margin-top:8px}
+.note{color:var(--dim);font-size:13px}
+.sys{border-bottom:1px solid var(--line)}
+.sysrow{display:flex;align-items:center;gap:8px;padding:7px 2px}
+.sysrow .nm{flex:1;font-weight:600;font-size:14px;background:none;border:0;text-align:left;padding:4px 0;min-height:32px}
+.sysrow .ct{color:var(--dim);font-size:12px}
+.sysrow i.sw{width:12px;height:12px;border-radius:4px;flex:none}
+.vis{min-width:62px;font-size:12px;min-height:28px;padding:2px 8px}
+.items{padding:0 0 8px 20px;display:none}
+.sys.open .items{display:block}
+.it{display:flex;align-items:center;gap:6px}
+.it button.n{flex:1;text-align:left;background:none;border:0;padding:5px 4px;min-height:30px;font-size:14px;color:var(--ink);border-radius:6px}
+.it button.n:hover{background:var(--panel2)}
+.it.sel button.n{background:rgba(255,211,77,.14);color:var(--sel)}
+.it .sd{font-size:11px;color:var(--dim);width:16px;text-align:center}
+.it .e{min-height:26px;padding:0 7px;font-size:12px;background:none;border-color:transparent;color:var(--dim)}
+.it .e.h{color:#5b6472;text-decoration:line-through}
+ol.steps{padding-left:20px;margin:6px 0}
+ol.steps li{margin:4px 0}
+.path{display:grid;gap:3px;font-size:13px}
+.path .seg{display:grid;grid-template-columns:52px 1fr auto;gap:8px;align-items:center;padding:3px 6px;border-radius:6px;cursor:pointer}
+.path .seg:hover{background:var(--panel)}
+.path .seg.at{background:rgba(255,211,77,.14)}
+.path .bar{height:6px;border-radius:3px;background:var(--acc);opacity:.75}
+.warn{color:#ffb08a;font-size:13px}
+.big{font-size:28px;font-weight:700;line-height:1}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}
+.stats div{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px;text-align:center}
+.stats small{display:block;color:var(--dim);font-size:12px}
+.opts{display:grid;gap:6px;margin:10px 0}
+.opts button{text-align:left;padding:9px 12px}
+.opts button.ok{background:rgba(79,208,139,.18);border-color:var(--ok)}
+.opts button.no{background:rgba(255,93,93,.15);border-color:var(--bad)}
+.seg2{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.seg2 button{border:0;border-radius:0;background:var(--panel2);min-height:32px;font-size:13px}
+.seg2 button.on{background:var(--acc)}
+#load{position:fixed;inset:0;background:var(--bg);display:grid;place-items:center;z-index:50}
+#load .box{width:min(440px,90vw)}
+#load h1{font-size:34px;line-height:1.05;margin:0 0 8px}
+#load .bar{height:6px;background:var(--panel2);border-radius:4px;overflow:hidden;margin:18px 0 8px}
+#load .bar div{height:100%;width:0;background:var(--acc);transition:width .2s}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1b212b;color:#fff;border:1px solid #2c3442;padding:9px 14px;border-radius:9px;display:none;z-index:40;max-width:90vw}
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:14px;max-width:640px;width:calc(100% - 32px);padding:20px}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog h2{margin-top:0}
+kbd{font-family:"JetBrains Mono",monospace;font-size:12px;background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:1px 5px}
+@media(max-width:900px){
+  body{overflow:auto}
+  main{display:block;height:auto}
+  #center{border-right:0}
+  #stage{height:62vh}
+  #dock{height:auto;grid-template-columns:1fr;padding-bottom:46px}
+  .mv{aspect-ratio:1/1;display:none}
+  .mv.show{display:block}
+  #pv{display:inline-flex;gap:2px;margin-right:6px}
+  #q{width:100%}
+  header{height:auto;flex-wrap:wrap;padding:8px 10px}
+  .brand span{display:none}
+  #views{max-width:170px}
+  aside{padding-bottom:60px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+#lms{position:absolute;inset:0;pointer-events:none}
+.lmk{position:absolute;transform:translate(-4px,-4px);display:flex;align-items:center;gap:5px;font-size:12px;color:#e9edf3;white-space:nowrap;text-shadow:0 1px 2px #000,0 0 4px #000}
+.lmk.flip{flex-direction:row-reverse;transform:translate(calc(-100% + 4px),-4px)}
+.lmk i{width:8px;height:8px;border-radius:50%;background:#e9edf3;box-shadow:0 0 0 2px rgba(0,0,0,.6)}
+.lmk.en i{background:#40ebc8}.lmk.tg i{background:#40ebc8;width:10px;height:10px}.lmk.alt i{background:#ffaa32}
+.checks{display:flex;flex-direction:column;gap:6px}
+.ck{display:flex;gap:8px;font-size:13.5px;line-height:1.35}
+.ck small{color:var(--mut)}
+.ck .mk{flex:none;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700}
+.ck.ok .mk{background:rgba(70,200,140,.16);color:var(--ok)}
+.ck.no .mk{background:rgba(255,170,50,.18);color:#ffb648}
+.linkish{background:none;border:0;padding:0;min-height:0;color:var(--acc);text-decoration:underline;cursor:pointer;font:inherit}
+</style>
+</head>
+<body>
+<div id="load"><div class="box">
+  <h1>Neurosurgical anatomy atlas</h1>
+  <p class="note">Real 3T MRI and an expert-labelled atlas of one healthy volunteer, with the skull, arteries and nerves fitted around it.</p>
+  <div class="bar"><div id="lbar"></div></div>
+  <div id="lmsg" class="note">Starting…</div>
+</div></div>
+<header>
+  <div class="brand"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="12" fill="#ff6a4d"/><path d="M7 14c0-4 3-7 6-7s6 2 6 6c0 3-2 5-4 5-1.5 0-2-1-2-2 0-1.5 1-2 2-2" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg><span>Neuro atlas</span></div>
+  <nav id="tabs"><button data-t="anatomy" class="on">Anatomy</button><button data-t="approach">Approaches</button><button data-t="quiz">Quiz</button></nav>
+  <div class="grow"></div>
+  <input id="q" type="search" placeholder="Search: putamen, Heschl, MCA…" aria-label="Search structures" autocomplete="off">
+  <button id="mriBtn" class="on" title="Show or hide the linked MRI">MRI</button>
+  <button id="helpBtn" title="Controls and sources">?</button>
+</header>
+<main>
+  <div id="center">
+    <div id="stage">
+      <canvas id="gl"></canvas>
+      <div id="over">
+        <div id="pin"><svg width="1" height="1"><line id="pinline" stroke="#ffd34d" stroke-width="1.5"/></svg><div class="dot"></div><div class="lbl"></div></div>
+        <div id="lms"></div><div id="tip"></div><div id="tip2" style="position:absolute;left:66px;top:16px;font-size:13px;color:#cdd5df;background:rgba(18,22,29,.82);padding:5px 10px;border-radius:8px;display:none"></div>
+        <div class="float" id="tools">
+          <button data-m="select" class="on" title="Select (click a structure)"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M3 2l11 7-5 1-2 5z" fill="currentColor"/></svg></button>
+          <button data-m="hide" title="Hide on click"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M1 9s3-5 8-5 8 5 8 5-3 5-8 5-8-5-8-5z M3 15L15 3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+          <button data-m="fade" title="Fade on click"><svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 2"/></svg></button>
+          <button data-m="isolate" title="Isolate on click"><svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="3.5" fill="currentColor"/><circle cx="9" cy="9" r="7" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".5"/></svg></button>
+          <button id="undoBtn" title="Undo (Ctrl+Z)"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M5 7h7a4 4 0 010 8H8M5 7l3-3M5 7l3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+          <button id="allBtn" title="Show everything again"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M2 9a7 7 0 1014 0A7 7 0 002 9zm7-3v6m-3-3h6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+        </div>
+        <div class="float" id="views">
+          <button data-v="A">Ant</button><button data-v="P">Post</button><button data-v="L">Left</button><button data-v="R">Right</button><button data-v="S">Sup</button><button data-v="I">Inf</button><button data-v="reset" title="Reset view">⟲</button>
+          <select id="colmode" aria-label="Colour mode"><option value="natural">Natural colours</option><option value="atlas">Atlas colours</option></select>
+        </div>
+        <div class="float" id="layerbox">
+          <div class="row"><input type="range" id="depth" min="0" max="5" step="1" value="3" aria-label="Peel depth"><label><input type="checkbox" id="ghostPeel" checked> Ghost outer layer</label></div>
+          <div id="layerticks"></div>
+          <div class="row" id="slicerow"><div class="seg2" id="sliceSeg"><button data-s="off" class="on">No slice</button><button data-s="ax">Axial</button><button data-s="cor">Coronal</button><button data-s="sag">Sagittal</button></div><label><input type="checkbox" id="sliceMri" checked> MRI on the cut</label></div>
+        </div>
+      </div>
+    </div>
+    <div id="dock">
+      <div class="mv" data-p="ax"><canvas></canvas><div class="hd"></div><div class="ctl"><button data-z="-">−</button><button data-z="+">+</button><button data-z="max" title="Enlarge">⤢</button></div></div>
+      <div class="mv" data-p="cor"><canvas></canvas><div class="hd"></div><div class="ctl"><button data-z="-">−</button><button data-z="+">+</button><button data-z="max" title="Enlarge">⤢</button></div></div>
+      <div class="mv" data-p="sag"><canvas></canvas><div class="hd"></div><div class="ctl"><button data-z="-">−</button><button data-z="+">+</button><button data-z="max" title="Enlarge">⤢</button></div></div>
+      <div id="dockbar"><span id="pv"><button data-pv="ax" class="on">Ax</button><button data-pv="cor">Cor</button><button data-pv="sag">Sag</button></span><button data-c="t1" class="on">T1</button><button data-c="t2">T2</button><label>Labels <input type="range" id="labA" min="0" max="100" value="30" aria-label="Label overlay opacity"></label></div>
+    </div>
+  </div>
+  <aside id="side"></aside>
+</main>
+<div id="toast"></div>
+<dialog id="help">
+  <h2>Controls and sources</h2>
+  <p><b>3D view.</b> Drag to rotate, right-drag or Shift-drag to pan, scroll or pinch to zoom. Click a structure to select it and send the MRI crosshair there. Double-click to focus. The slider peels skin → muscle → skull → brain → white matter → deep structures. Keys: <kbd>H</kbd> hide, <kbd>F</kbd> fade, <kbd>I</kbd> isolate, <kbd>Esc</kbd> deselect, <kbd>Ctrl Z</kbd> undo.</p>
+  <p><b>MRI.</b> Click or drag to move the crosshair, scroll to change slice, Ctrl-scroll or pinch to zoom, Shift-drag to pan, right-drag to change brightness and contrast, double-click to reset.</p>
+  <p><b>Data.</b> MRI (T1 MPRAGE and T2, 1 mm) and labels: SPL/PNL Brain Atlas, Surgical Planning Laboratory and Psychiatry Neuroimaging Laboratory, Brigham and Women's Hospital — one healthy volunteer. Resampled, cropped and intensity-normalised; surfaces built in your browser from the labels. Skull, arteries, cranial nerves, tentorium and eye parts: BodyParts3D, © The Database Center for Life Science, licensed under CC Attribution 4.0 International — modified (simplified and affinely fitted to this head, so expect 2–3 mm misfit). <a href="credits.html" target="_blank" rel="noopener">Full licence terms</a>.</p>
+  <p class="note">For learning only, not for clinical use. Dural sinuses, the falx and most lower cranial nerves are not in either dataset, so they are not shown.</p>
+  <form method="dialog"><button>Close</button></form>
+</dialog>
+<script id="src-kbold">/*KBOLD*/</script>
+<script id="src-kb">/*KB*/</script>
+<script id="src-mesher" type="text/plain">/*MESHER*/</script>
+<script id="src-worker" type="text/plain">/*WORKER*/</script>
+<script id="src-app">/*APP*/</script>
+</body>
+</html>

@@ -1,0 +1,151 @@
+LANDMARKS (atlas mm; AC = origin; +x right, +y anterior, +z up)
+  Nasion (soft tissue)                       [0.0, 86.8, -1.7]  frontonasal suture, fitted skull
+  Bregma (on scalp)                          [-0.1, 3.0, 83.1]  coronal meets sagittal suture
+  Lambda (on scalp)                          [4.8, -119.0, 15.5]  lambdoid meets sagittal suture
+  Inion (on scalp)                           [0.3, -122.0, -19.7]  external occipital protuberance; ±1 cm (fitted skull)
+  Torcula (estimated)                        [0.0, -98.7, -30.4]  just above the top of the cerebellum at the back
+  Opisthion                                  [-2.0, -50.9, -64.1]  posterior rim of foramen magnum
+  Basion                                     [-2.2, -14.0, -53.5]  anterior rim of foramen magnum
+  Asterion, left                             [-67.1, -71.8, -39.1]  parietal–temporal–occipital junction ≈ transverse–sigmoid junction
+  Pterion, left                              [-66.1, 28.8, 2.0]  frontal–parietal–temporal–sphenoid H
+  Pupil, left                                [-35.0, 65.3, -13.7]  front of the eyeball
+  Medial canthus, left                       [-19.0, 57.3, -13.7]  16 mm medial to the pupil (this subject’s eyeball)
+  External auditory meatus, left             [-55.0, -19.0, -37.1]  air in the ear canal (6064 voxels)
+  Asterion, right                            [69.8, -61.8, -39.1]  parietal–temporal–occipital junction ≈ transverse–sigmoid junction
+  Pterion, right                             [63.2, 34.7, -0.0]  frontal–parietal–temporal–sphenoid H
+  Pupil, right                               [28.9, 69.3, -16.7]  front of the eyeball
+  Medial canthus, right                      [12.9, 61.3, -16.7]  16 mm medial to the pupil (this subject’s eyeball)
+  External auditory meatus, right            [56.5, -12.9, -38.9]  air in the ear canal (4519 voxels)
+  Anterior commissure                        [0.0, -0.0, 0.0]  atlas label
+  Posterior commissure                       [2.5, -28.4, -4.4]  brightest T1 voxel just above the aqueduct opening (T1 141)
+  AC–PC length 28.9 mm (normal 23–28)
+  Mid-commissural point                      [1.3, -14.2, -2.2]  
+  Foramen of Monro, left                     [-1.9, -12.6, 12.6]  lateral ↔ third ventricle junction
+  Foramen of Monro, right                    [2.1, -7.2, 9.5]  lateral ↔ third ventricle junction
+  Nasion → inion scalp arc ≈ 323 mm (adult 330–380)
+  Nasion → bregma scalp arc ≈ 132 mm (adult ~120–135)
+
+== kocher: Burr hole 1 cm in front of the coronal suture in the mid-pupillary line (about 11 cm behind the nasion, 3 cm off midline). The catheter is passed perpendicular to the skull, aimed at the ipsilateral medial canthus in the coronal plane and the external auditory meatus in the sagittal plane, until CSF returns; the tip is left in the frontal horn near the foramen of Monro, no deeper than about 7 cm.
+   entry [31.4, 15.8, 71.0] → target [2.1, -7.2, 9.5]  length 71.9 mm
+   [ok] In front of the coronal suture, on the bone (mm): 11.4 (expect 5 to 15)
+   [ok] From midline (mm; mid-pupillary line here): 31.4 (expect 25 to 35)
+   [ok] Scalp arc from nasion to this level (mm; classic “11 cm”): 118.8 (expect 100 to 125)
+   [ok] Planned line: angle to the skull surface normal (°): 6.0 (expect 0 to 20)
+   [ok] Planned line: depth to the ventricle (mm): 55.0 (expect 35 to 60)
+   [ok] Planned line: depth to the foramen of Monro (mm): 71.9 (expect 55 to 75)
+   [XX] Classic freehand aim (canthus + ear canal) on this head: misses the ventricle by 10 mm laterally; at 7 cm the tip is in right globus pallidus pars externa (expect lands in the frontal horn only if the ventricles are enlarged)
+   path: Scalp & soft tissue @0 > Frontal bone @7 > CSF @12 > right superior frontal gyrus @16 > CSF @16 > right superior frontal gyrus @25 > white matter of right cerebral hemisphere @28 > corpus callosum @44 > right lateral ventricle @55 > right fornix of forebrain @69
+   arteries ≤4 mm: Right posterior medial choroidal artery 0.2 mm @66
+
+== frazier: Burr hole 7 cm above the inion and about 4 cm right of midline. The catheter is aimed at the ipsilateral medial canthus, enters the atrium, and runs forward along the body so the tip sits in the frontal horn.
+   entry [38.3, -96.1, 41.9] → target [5.6, 7.5, 15.4]  length 111.8 mm
+   [ok] Scalp arc above the inion (mm): 70.0 (expect 55 to 70)
+   [ok] From midline (mm): 38.3 (expect 28 to 45)
+   [ok] Deviation from the line to the ipsilateral medial canthus (°): 10.3 (expect 0 to 12)
+   [ok] Depth at which the ventricle is entered: 78 mm (expect measured)
+   [ok] Catheter length to the frontal horn (mm): 111.8 (expect 90 to 125)
+   path: Scalp & soft tissue @0 > Scalp & soft tissue @2 > Right parietal bone @10 > Right parietal bone @13 > CSF @16 > right superior parietal lobule @32 > white matter of right cerebral hemisphere @38 > right paracentral lobule @51 > white matter of right cerebral hemisphere @63 > right paracentral lobule @64 > white matter of right cerebral hemisphere @65 > right lateral ventricle @78 > right caudate nucleus @96 > right lateral ventricle @98 > right caudate nucleus @102 > right lateral ventricle @104 > right caudate nucleus @106 > right lateral ventricle @108 > right caudate nucleus @109 > right lateral ventricle @112
+   arteries ≤4 mm: Anterolateral central branch of right middle cerebral artery 1.5 mm @92
+
+== transcallosal: Craniotomy two-thirds in front of and one-third behind the coronal suture, reaching the midline. The right hemisphere is retracted off the falx; the route runs down the interhemispheric fissure, past the pericallosal arteries, through a 2 cm callosotomy into the right lateral ventricle and the foramen of Monro.
+   entry [2.2, 8.4, 82.1] → target [2.1, -7.2, 9.5]  length 74.2 mm
+   [ok] Entry in front of bregma (mm): 5.4 (expect 5 to 25)
+   [ok] Entry from midline (mm): 2.2 (expect -2 to 15)
+   [ok] Crosses the corpus callosum: yes (expect yes)
+   [ok] Cortex/white matter on the straight line (mm; hemisphere is retracted off the falx): 1.0 (expect 0 to 20)
+   path: Scalp & soft tissue @0 > Scalp & soft tissue @8 > Frontal bone @10 > CSF @16 > Dura, meninges & unlabelled tissue @20 > left superior frontal gyrus @27 > Dura, meninges & unlabelled tissue @28 > CSF @34 > Dura, meninges & unlabelled tissue @38 > CSF @43 > Dura, meninges & unlabelled tissue @47 > CSF @50 > corpus callosum @54 > right lateral ventricle @60 > right fornix of forebrain @70
+   arteries ≤4 mm: Precuneal branch of right pericallosal artery 0.2 mm @48; Right pericallosal artery 0.2 mm @54; Paracentral branch of right callosomarginal artery 0.3 mm @44; Posteromedial branch of right callosomarginal artery 0.4 mm @27; Right posterior medial choroidal artery 2.2 mm @70
+
+== pterional: Frontotemporal craniotomy centred on the pterion; the sphenoid wing is drilled flat and the Sylvian fissure split, so the line of sight runs along the wing to the carotid terminus, optic nerve and chiasm.
+   entry [63.2, 34.7, -0.0] → target [13.2, 14.2, -6.7]  length 54.4 mm
+   [ok] Carotid terminus to optic chiasm (mm): 19.0 (expect 8 to 22)
+   [ok] Working distance, pterion to carotid terminus (mm): 54.4 (expect 45 to 80)
+   [ok] Median distance of the line from the sphenoid wing (mm): 3.4 (expect 0 to 12)
+   [ok] Brain on the straight line (mm; the Sylvian fissure is split in real life): 30.5 (expect 0 to 40)
+   path: Scalp & soft tissue @0 > right temporalis @8 > Sphenoid bone @16 > Dura, meninges & unlabelled tissue @19 > orbital part of right inferior frontal gyrus @20 > orbital part of right inferior frontal gyrus @22 > Dura, meninges & unlabelled tissue @27 > right lateral orbital gyrus @30 > white matter of right cerebral hemisphere @36 > right lateral orbital gyrus @37 > white matter of right cerebral hemisphere @46 > right lateral orbital gyrus @48 > white matter of right cerebral hemisphere @52
+   arteries ≤4 mm: Right internal carotid artery 0.1 mm @54; Sphenoid part of right middle cerebral artery 0.3 mm @50; Right anterior cerebral artery 0.9 mm @54; Right polar temporal artery 1.6 mm @21; Anterolateral central branch of right middle cerebral artery 2.6 mm @54
+
+== retrosigmoid: Keyhole just behind the sigmoid sinus and below the transverse sinus, i.e. inferomedial to the asterion. After cisternal CSF release the cerebellum falls back and the route runs along the posterior petrous surface to the CN VII/VIII complex at the internal auditory canal.
+   entry [-63.1, -72.1, -54.8] → target [-29.7, -30.7, -39.4]  length 55.4 mm
+   [ok] Keyhole below the asterion (mm): 15.7 (expect 5 to 25)
+   [ok] Keyhole behind the asterion (mm; sigmoid sinus lies in front): 0.3 (expect -2 to 15)
+   [ok] Working distance (mm): 55.4 (expect 45 to 75)
+   [ok] CPA target level vs. external auditory meatus (mm): -2.3 (expect -10 to 10)
+   [ok] Cerebellum on the straight line (mm; relaxed by CSF release in real life): 18.5 (expect 0 to 25)
+   path: Scalp & soft tissue @0 > Dura, meninges & unlabelled tissue @10 > Occipital bone @14 > left VIIA crusI l2 @19 > white matter of left hemisphere of cerebellum @28 > left VIIA crusI l2 @31 > white matter of left hemisphere of cerebellum @32 > left VIIA crusI l2 @32 > white matter of left hemisphere of cerebellum @34 > CSF @36 > left VI l @45 > left VI l @50 > left VI l @52 > CSF @54
+   arteries ≤4 mm: Anterior inferior cerebellar artery 0.4 mm @52; Left posterior inferior cerebellar artery 2.2 mm @33
+
+== suboccipital: Midline incision from the inion to C2; suboccipital craniotomy down to and including the foramen magnum rim. The line of sight rises about 54°: through the cisterna magna, between the tonsils, and through the tela choroidea and inferior medullary velum into the fourth ventricle, sparing the vermis.
+   entry [-2.0, -87.5, -100.8] → target [-2.0, -45.6, -43.1]  length 71.2 mm
+   [ok] Cerebellum crossed (mm; vermis spared): 0.0 (expect 0 to 4)
+   [ok] Line passes the opisthion within (mm; through the foramen magnum opening): 8.1 (expect 0 to 20)
+   [ok] Upward angle (°): 54.0 (expect 40 to 75)
+   path: Scalp & soft tissue @0 > right semispinalis capitis @21 > Scalp & soft tissue @24 > right semispinalis capitis @25 > Scalp & soft tissue @26 > left rectus capitis posterior minor @30 > Scalp & soft tissue @34 > Occipital bone @40 > Scalp & soft tissue @44 > CSF @47 > fourth ventricle @68
+   arteries ≤4 mm: Left posterior inferior cerebellar artery 2.7 mm @57
+
+== endonasal: Through the right nostril between the septum and the middle turbinate, through the sphenoid ostium and sinus (posterior septectomy, sphenoid rostrum removed) and the sellar floor to the pituitary.
+   entry [-1.9, 93.8, -71.2] → target [-2.6, 4.3, -22.9]  length 101.8 mm
+   [ok] Exit below the nasal tip (mm; nostril level): 14.6 (expect 5 to 30)
+   [ok] Exit behind the nasal tip (mm): 0.9 (expect 0 to 25)
+   [ok] Exit from facial midline (mm): 1.9 (expect 0 to 12)
+   [ok] Hard palate, maxilla or turbinate bone crossed (mm; turbinate lateralised in real life): 8.5 (expect 0 to 10)
+   [ok] Brain, orbit or muscle crossed before the sella (mm): 0.0 (expect 0 to 0)
+   [ok] Nostril to sella (mm): 101.8 (expect 70 to 110)
+   path: Scalp & soft tissue @0 > Right maxilla @28 > Scalp & soft tissue @31 > Right maxilla @32 > Scalp & soft tissue @37 > Scalp & soft tissue @73 > Vomer @76 > Left palatine bone @88 > Air (sinus, nasal cavity or ear canal) @89 > Dura, meninges & unlabelled tissue @94 > adenohypophysis @99
+   arteries ≤4 mm: 
+
+== stn: Indirect STN target 12 mm lateral, 2 mm behind and 4 mm below the mid-commissural point (the atlas's own STN label is mislocated). Entry 62° to the AC–PC line and 5° off vertical, chosen to miss the ventricle, sulci and vessels.
+   entry [-20.8, 11.0, 77.0] → target [-10.6, -16.6, -6.4]  length 88.5 mm
+   [ok] Target lateral to the red nucleus border (mm): 2.9 (expect 2 to 7)
+   [ok] Atlas's own STN label vs. this target: 6.0 mm medial/off (expect label not used)
+   [ok] Target relative to the mid-commissural point (lat / AP / vert, mm): 12.0 / -2.0 / -4.0 (expect standard 12 / −2 / −4)
+   [ok] Sagittal angle to the AC–PC line (°): 62.5 (expect 50 to 80)
+   [ok] Coronal angle from vertical (°): 5.0 (expect -10 to 30)
+   [ok] Entry from midline (mm): 20.8 (expect 20 to 45)
+   [ok] Entry vs. coronal suture (mm, + = in front): 13.4 (expect -10 to 25)
+   [ok] Ventricle crossed (mm): 0.0 (expect 0 to 0)
+   [ok] Sulcal CSF crossed (mm): 0.0 (expect 0 to 6)
+   path: Scalp & soft tissue @0 > Dura, meninges & unlabelled tissue @8 > CSF @14 > posterior part of left middle frontal gyrus @28 > white matter of left cerebral hemisphere @32 > left caudate nucleus @52 > white matter of left cerebral hemisphere @62 > left ventral lateral thalamic nucleus @72 > white matter of left cerebral hemisphere @78 > left ventral lateral thalamic nucleus @84 > white matter of left cerebral hemisphere @85 > unsegmented region of midbrain @88
+   arteries ≤4 mm: Anterolateral central branch of left middle cerebral artery 3.5 mm @78
+
+== gpi: Direct target in the posteroventral-lateral GPi of this brain (the standard 20 / +2.5 / −4.5 coordinate is shown for comparison). Entry 62° to the AC–PC line and 12° off vertical; the lead passes through the putamen and GPe.
+   entry [34.8, 12.5, 70.9] → target [20.0, -13.7, -1.9]  length 78.8 mm
+   [ok] Target relative to the mid-commissural point (lat / AP / vert, mm): 18.7 / -1.0 / +0.5 (expect direct: posteroventral-lateral GPi; standard 20 / +2.5 / −4.5)
+   [ok] Direct target vs. standard indirect coordinate: 6.2 mm apart (expect measured (anatomy varies; direct targeting is preferred))
+   [ok] Sagittal angle to the AC–PC line (°): 62.5 (expect 50 to 80)
+   [ok] Coronal angle from vertical (°): 12.5 (expect -10 to 30)
+   [ok] Entry from midline (mm): 34.8 (expect 20 to 45)
+   [ok] Entry vs. coronal suture (mm, + = in front): 6.0 (expect -10 to 25)
+   [ok] Ventricle crossed (mm): 0.0 (expect 0 to 0)
+   [ok] Sulcal CSF crossed (mm): 0.0 (expect 0 to 6)
+   path: Scalp & soft tissue @0 > Frontal bone @6 > Dura, meninges & unlabelled tissue @12 > CSF @13 > posterior part of right middle frontal gyrus @22 > white matter of right cerebral hemisphere @28 > right putamen @60 > right globus pallidus pars externa @69 > right globus pallidus pars interna @74
+   arteries ≤4 mm: Anterolateral central branch of right middle cerebral artery 3.2 mm @62
+
+== vim: Direct target in the posterior, ventral part of the ventral lateral nucleus (Vim) of this brain; the standard coordinate (14 mm lateral, a quarter of the AC–PC length in front of the PC) is shown for comparison. Entry 62° to the AC–PC line and 18° off vertical.
+   entry [-36.2, 0.9, 71.1] → target [-10.4, -21.2, -0.2]  length 79.0 mm
+   [ok] Target relative to the mid-commissural point (lat / AP / vert, mm): 12.2 / -5.6 / +2.9 (expect direct: ventral-posterior VL; standard 14 lat, PC + 25% AC–PC, AC–PC plane)
+   [ok] Direct target vs. standard indirect coordinate: 3.8 mm apart (expect measured (anatomy varies; direct targeting is preferred))
+   [ok] Sagittal angle to the AC–PC line (°): 62.5 (expect 50 to 80)
+   [ok] Coronal angle from vertical (°): 17.5 (expect -10 to 30)
+   [ok] Entry from midline (mm): 36.2 (expect 20 to 45)
+   [ok] Entry vs. coronal suture (mm, + = in front): -3.3 (expect -10 to 25)
+   [ok] Ventricle crossed (mm): 0.0 (expect 0 to 0)
+   [ok] Sulcal CSF crossed (mm): 0.0 (expect 0 to 6)
+   path: Scalp & soft tissue @0 > Left parietal bone @6 > Left parietal bone @8 > Dura, meninges & unlabelled tissue @10 > posterior part of left middle frontal gyrus @12 > white matter of left cerebral hemisphere @16 > left ventral lateral thalamic nucleus @65
+   arteries ≤4 mm: Anterolateral central branch of left middle cerebral artery 3.2 mm @60
+
+== sah: Small temporal craniotomy; corticotomy in the middle temporal gyrus about 3 cm behind the temporal tip, straight medially into the temporal horn; the amygdala and hippocampal head are then removed from inside the ventricle.
+   entry [71.8, -3.7, -24.1] → target [28.3, -11.6, -16.1]  length 44.9 mm
+   [ok] Corticotomy behind the temporal tip (mm): 33.0 (expect 25 to 35)
+   [ok] First gyrus crossed: right middle temporal gyrus (expect middle temporal gyrus)
+   [ok] Depth to the temporal horn (mm): 44.9 (expect 35 to 60)
+   path: Scalp & soft tissue @0 > Dura, meninges & unlabelled tissue @6 > right temporalis @8 > right middle temporal gyrus @12 > white matter of right cerebral hemisphere @19 > right middle temporal gyrus @24 > CSF @30 > right superior temporal gyrus @31 > right middle temporal gyrus @32 > right superior temporal gyrus @32 > white matter of right cerebral hemisphere @33 > temporal horn of right lateral ventricle @40 > white matter of right cerebral hemisphere @41 > temporal horn of right lateral ventricle @42 > right hippocampus @44
+   arteries ≤4 mm: Right anterior temporal artery 0.3 mm @18
+
+== sci: Sitting position; midline suboccipital craniotomy just below the torcula. The line runs about 34° downward from the pineal, hugging the underside of the tentorium above the culmen; bridging precentral cerebellar veins are divided.
+   entry [1.3, -110.1, -54.6] → target [1.3, -34.6, -3.7]  length 91.0 mm
+   [ok] Occipital lobe crossed (mm; must stay below the tentorium): 0.0 (expect 0 to 1)
+   [ok] Culmen/vermis on the straight line (mm; falls away by gravity in the sitting position): 25.0 (expect 0 to 30)
+   [ok] Entry below the estimated torcula (mm): 24.3 (expect 3 to 45)
+   path: Scalp & soft tissue @0 > Air (sinus, nasal cavity or ear canal) @9 > Occipital bone @12 > Occipital bone @22 > Dura, meninges & unlabelled tissue @26 > CSF @28 > CSF @32 > right VI v @38 > CSF @44 > right V v @46 > CSF @48 > right V v @50 > right IV v @56 > Dura, meninges & unlabelled tissue @66 > right III v @68 > CSF @70 > pineal body @88
+   arteries ≤4 mm: Superior vermian branch of medial branch of left superior cerebellar artery 2.7 mm @48; Superior vermian branch of medial branch of right superior cerebellar artery 2.8 mm @72

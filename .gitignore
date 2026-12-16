@@ -1,0 +1,8 @@
+# Raw downloads and unpacked source data (re-download, see README)
+data/raw_*/
+data/spl/
+data/bp3d/
+# Intermediate arrays
+*.npy
+__pycache__/
+.DS_Store

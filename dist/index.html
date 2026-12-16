@@ -1,0 +1,1598 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neurosurgical anatomy atlas</title>
+<meta name="claude:search" content="An interactive 3D neurosurgical anatomy atlas built from a real 3T MRI and an expert-labelled brain atlas, with the skull, arteries and nerves fitted around it. Rotate, peel and isolate gyri, nuclei, ventricles, vessels and skull bones, linked to real axial, coronal and sagittal MRI slices. Includes neurosurgical approach trajectories and an anatomy quiz, like a 3D anatomy app for neurosurgery.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0b0e13;--panel:#12161d;--panel2:#181d26;--line:#262d39;--ink:#e9edf3;--mute:#9aa4b2;--dim:#6b7584;--acc:#ff6a4d;--sel:#ffd34d;--ax:#ff6a55;--cor:#5fb3ff;--sag:#f2c14e;--ok:#4fd08b;--bad:#ff5d5d;--r:10px}
+:root[data-theme=light]{color-scheme:light;--bg:#eef1f5;--panel:#ffffff;--panel2:#f4f6f9;--line:#dde2e9;--ink:#141922;--mute:#525d6c;--dim:#7d8796}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Figtree,system-ui,-apple-system,Segoe UI,sans-serif;overflow:hidden}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 11px;min-height:34px}
+button:hover{border-color:#3a4456}
+button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--sel);outline-offset:2px}
+a{color:#7cc4ff}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:12px}
+header{height:52px;display:flex;align-items:center;gap:14px;padding:0 14px;border-bottom:1px solid var(--line);background:var(--panel)}
+.brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:17px;white-space:nowrap}
+.brand svg{flex:none}
+nav{display:flex;gap:4px}
+nav button{background:none;border-color:transparent;color:var(--mute);font-weight:600}
+nav button.on{background:var(--panel2);border-color:var(--line);color:var(--ink)}
+.grow{flex:1}
+#q{width:min(320px,30vw);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 11px;font-size:16px}
+main{height:calc(100% - 52px);display:grid;grid-template-columns:minmax(0,1fr) 370px}
+#center{display:grid;grid-template-rows:minmax(0,1fr) auto;min-height:0;border-right:1px solid var(--line)}
+#stage{position:relative;overflow:hidden;background:radial-gradient(120% 90% at 50% 40%,#2a3340 0%,#161b23 55%,#0b0e13 100%);touch-action:none}
+:root[data-theme=light] #stage{background:radial-gradient(120% 90% at 50% 40%,#3a4452 0%,#1e242d 60%,#12161c 100%)}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block}
+#over{position:absolute;inset:0;pointer-events:none}
+.float{position:absolute;display:flex;gap:6px;pointer-events:auto}
+.float button,.float select{background:rgba(18,22,29,.82);backdrop-filter:blur(6px);border-color:rgba(255,255,255,.08);color:#e9edf3}
+.float button.on{background:var(--acc);border-color:var(--acc)}
+#tools{left:12px;top:12px;flex-direction:column}
+#tools button{width:42px;height:42px;padding:0;display:grid;place-items:center}
+#views{right:12px;top:12px;flex-wrap:wrap;justify-content:flex-end;max-width:260px}
+#views button{min-width:38px;padding:4px 8px;font-weight:600;font-size:13px}
+#layerbox{left:50%;transform:translateX(-50%);bottom:10px;flex-direction:column;align-items:stretch;gap:2px;background:rgba(18,22,29,.82);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:4px 12px 6px;width:min(600px,calc(100% - 20px));color:#e9edf3}
+#layerbox .row{display:flex;align-items:center;gap:10px}
+#layerbox input[type=range]{flex:1;accent-color:var(--acc);height:26px}
+#layerticks{display:grid;grid-template-columns:repeat(6,1fr);font-size:12px;color:#aab3c0;text-align:center;line-height:1.2}
+#layerticks span.on{color:#fff;font-weight:600}
+#layerbox label{font-size:13px;color:#c5ccd6;display:flex;align-items:center;gap:6px;white-space:nowrap}
+#slicerow{flex-wrap:wrap;gap:8px;margin-top:4px;padding-top:4px;border-top:1px solid rgba(255,255,255,.08)}
+#slicerow .seg2 button{min-height:28px}
+#slicerow .seg2{border-color:rgba(255,255,255,.1)}
+#slicerow .seg2 button{background:transparent;color:#d5dbe4;padding:4px 9px}
+#slicerow .seg2 button.on{background:var(--acc);color:#fff}
+#tip{position:absolute;pointer-events:none;background:rgba(10,12,16,.92);color:#fff;border:1px solid rgba(255,255,255,.12);padding:4px 9px;border-radius:7px;font-size:13px;white-space:nowrap;display:none;z-index:4}
+#pin{position:absolute;left:0;top:0;pointer-events:none;display:none}
+#pin .dot{position:absolute;width:10px;height:10px;border-radius:50%;background:var(--sel);box-shadow:0 0 0 3px rgba(255,211,77,.35);transform:translate(-50%,-50%)}
+#pin .lbl{position:absolute;background:rgba(10,12,16,.92);color:#fff;border:1px solid var(--sel);border-radius:8px;padding:5px 10px;font-weight:600;font-size:14px;white-space:nowrap;transform:translate(14px,-130%)}
+#pin svg{position:absolute;left:0;top:0;overflow:visible}
+#dock{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));height:min(34vh,330px);background:#000;border-top:1px solid var(--line);position:relative}
+#dock.off{display:none}
+.mv{position:relative;overflow:hidden;border-right:1px solid #1d232c;touch-action:none}
+.mv:last-child{border-right:0}
+.mv canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:crosshair}
+.mv .hd{position:absolute;left:8px;top:6px;font-size:12px;color:#cdd5df;pointer-events:none;font-family:"JetBrains Mono",monospace}
+.mv .hd b{font-family:Figtree,sans-serif;font-size:13px}
+.mv .ctl{position:absolute;right:6px;top:6px;display:flex;gap:4px}
+.mv .ctl button{min-height:28px;padding:0 8px;background:rgba(18,22,29,.85);color:#e9edf3;border-color:rgba(255,255,255,.1);font-size:13px}
+.mv.max{position:absolute;inset:0;z-index:3;border:0}
+#dockbar{position:absolute;left:50%;transform:translateX(-50%);bottom:6px;z-index:4;display:flex;gap:4px;background:rgba(18,22,29,.85);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:4px}
+#dockbar button{min-height:28px;padding:0 9px;font-size:13px;background:transparent;border-color:transparent;color:#cdd5df}
+#dockbar button.on{background:var(--acc);color:#fff}
+#pv{display:none}
+#dockbar label{display:flex;align-items:center;gap:5px;font-size:12px;color:#cdd5df;padding:0 6px}
+#dockbar input{width:70px;accent-color:var(--acc)}
+aside{overflow:auto;background:var(--panel);padding:14px 14px 40px}
+aside h2{font-size:20px;line-height:1.15;margin:0 0 6px}
+aside h3{font-size:13px;color:var(--mute);font-weight:600;margin:18px 0 8px}
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:var(--r);padding:12px 13px;margin-bottom:12px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px}
+.chip{font-size:12px;padding:2px 8px;border-radius:20px;background:var(--panel);border:1px solid var(--line);color:var(--mute);display:inline-flex;align-items:center;gap:5px}
+.chip i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 6px}
+.acts button{font-size:13px;min-height:32px;padding:4px 10px}
+p{margin:6px 0}
+.pearl{border-left:3px solid var(--acc);padding-left:10px;margin-top:10px}
+.def{color:#ff9a8a;font-size:14px;margin-top:8px}
+.note{color:var(--dim);font-size:13px}
+.sys{border-bottom:1px solid var(--line)}
+.sysrow{display:flex;align-items:center;gap:8px;padding:7px 2px}
+.sysrow .nm{flex:1;font-weight:600;font-size:14px;background:none;border:0;text-align:left;padding:4px 0;min-height:32px}
+.sysrow .ct{color:var(--dim);font-size:12px}
+.sysrow i.sw{width:12px;height:12px;border-radius:4px;flex:none}
+.vis{min-width:62px;font-size:12px;min-height:28px;padding:2px 8px}
+.items{padding:0 0 8px 20px;display:none}
+.sys.open .items{display:block}
+.it{display:flex;align-items:center;gap:6px}
+.it button.n{flex:1;text-align:left;background:none;border:0;padding:5px 4px;min-height:30px;font-size:14px;color:var(--ink);border-radius:6px}
+.it button.n:hover{background:var(--panel2)}
+.it.sel button.n{background:rgba(255,211,77,.14);color:var(--sel)}
+.it .sd{font-size:11px;color:var(--dim);width:16px;text-align:center}
+.it .e{min-height:26px;padding:0 7px;font-size:12px;background:none;border-color:transparent;color:var(--dim)}
+.it .e.h{color:#5b6472;text-decoration:line-through}
+ol.steps{padding-left:20px;margin:6px 0}
+ol.steps li{margin:4px 0}
+.path{display:grid;gap:3px;font-size:13px}
+.path .seg{display:grid;grid-template-columns:52px 1fr auto;gap:8px;align-items:center;padding:3px 6px;border-radius:6px;cursor:pointer}
+.path .seg:hover{background:var(--panel)}
+.path .seg.at{background:rgba(255,211,77,.14)}
+.path .bar{height:6px;border-radius:3px;background:var(--acc);opacity:.75}
+.warn{color:#ffb08a;font-size:13px}
+.big{font-size:28px;font-weight:700;line-height:1}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}
+.stats div{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px;text-align:center}
+.stats small{display:block;color:var(--dim);font-size:12px}
+.opts{display:grid;gap:6px;margin:10px 0}
+.opts button{text-align:left;padding:9px 12px}
+.opts button.ok{background:rgba(79,208,139,.18);border-color:var(--ok)}
+.opts button.no{background:rgba(255,93,93,.15);border-color:var(--bad)}
+.seg2{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.seg2 button{border:0;border-radius:0;background:var(--panel2);min-height:32px;font-size:13px}
+.seg2 button.on{background:var(--acc)}
+#load{position:fixed;inset:0;background:var(--bg);display:grid;place-items:center;z-index:50}
+#load .box{width:min(440px,90vw)}
+#load h1{font-size:34px;line-height:1.05;margin:0 0 8px}
+#load .bar{height:6px;background:var(--panel2);border-radius:4px;overflow:hidden;margin:18px 0 8px}
+#load .bar div{height:100%;width:0;background:var(--acc);transition:width .2s}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1b212b;color:#fff;border:1px solid #2c3442;padding:9px 14px;border-radius:9px;display:none;z-index:40;max-width:90vw}
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:14px;max-width:640px;width:calc(100% - 32px);padding:20px}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog h2{margin-top:0}
+kbd{font-family:"JetBrains Mono",monospace;font-size:12px;background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:1px 5px}
+@media(max-width:900px){
+  body{overflow:auto}
+  main{display:block;height:auto}
+  #center{border-right:0}
+  #stage{height:62vh}
+  #dock{height:auto;grid-template-columns:1fr;padding-bottom:46px}
+  .mv{aspect-ratio:1/1;display:none}
+  .mv.show{display:block}
+  #pv{display:inline-flex;gap:2px;margin-right:6px}
+  #q{width:100%}
+  header{height:auto;flex-wrap:wrap;padding:8px 10px}
+  .brand span{display:none}
+  #views{max-width:170px}
+  aside{padding-bottom:60px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+#lms{position:absolute;inset:0;pointer-events:none}
+.lmk{position:absolute;transform:translate(-4px,-4px);display:flex;align-items:center;gap:5px;font-size:12px;color:#e9edf3;white-space:nowrap;text-shadow:0 1px 2px #000,0 0 4px #000}
+.lmk.flip{flex-direction:row-reverse;transform:translate(calc(-100% + 4px),-4px)}
+.lmk i{width:8px;height:8px;border-radius:50%;background:#e9edf3;box-shadow:0 0 0 2px rgba(0,0,0,.6)}
+.lmk.en i{background:#40ebc8}.lmk.tg i{background:#40ebc8;width:10px;height:10px}.lmk.alt i{background:#ffaa32}
+.checks{display:flex;flex-direction:column;gap:6px}
+.ck{display:flex;gap:8px;font-size:13.5px;line-height:1.35}
+.ck small{color:var(--mut)}
+.ck .mk{flex:none;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700}
+.ck.ok .mk{background:rgba(70,200,140,.16);color:var(--ok)}
+.ck.no .mk{background:rgba(255,170,50,.18);color:#ffb648}
+.linkish{background:none;border:0;padding:0;min-height:0;color:var(--acc);text-decoration:underline;cursor:pointer;font:inherit}
+</style>
+</head>
+<body>
+<div id="load"><div class="box">
+  <h1>Neurosurgical anatomy atlas</h1>
+  <p class="note">Real 3T MRI and an expert-labelled atlas of one healthy volunteer, with the skull, arteries and nerves fitted around it.</p>
+  <div class="bar"><div id="lbar"></div></div>
+  <div id="lmsg" class="note">Starting…</div>
+</div></div>
+<header>
+  <div class="brand"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="12" fill="#ff6a4d"/><path d="M7 14c0-4 3-7 6-7s6 2 6 6c0 3-2 5-4 5-1.5 0-2-1-2-2 0-1.5 1-2 2-2" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg><span>Neuro atlas</span></div>
+  <nav id="tabs"><button data-t="anatomy" class="on">Anatomy</button><button data-t="approach">Approaches</button><button data-t="quiz">Quiz</button></nav>
+  <div class="grow"></div>
+  <input id="q" type="search" placeholder="Search: putamen, Heschl, MCA…" aria-label="Search structures" autocomplete="off">
+  <button id="mriBtn" class="on" title="Show or hide the linked MRI">MRI</button>
+  <button id="helpBtn" title="Controls and sources">?</button>
+</header>
+<main>
+  <div id="center">
+    <div id="stage">
+      <canvas id="gl"></canvas>
+      <div id="over">
+        <div id="pin"><svg width="1" height="1"><line id="pinline" stroke="#ffd34d" stroke-width="1.5"/></svg><div class="dot"></div><div class="lbl"></div></div>
+        <div id="lms"></div><div id="tip"></div><div id="tip2" style="position:absolute;left:66px;top:16px;font-size:13px;color:#cdd5df;background:rgba(18,22,29,.82);padding:5px 10px;border-radius:8px;display:none"></div>
+        <div class="float" id="tools">
+          <button data-m="select" class="on" title="Select (click a structure)"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M3 2l11 7-5 1-2 5z" fill="currentColor"/></svg></button>
+          <button data-m="hide" title="Hide on click"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M1 9s3-5 8-5 8 5 8 5-3 5-8 5-8-5-8-5z M3 15L15 3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+          <button data-m="fade" title="Fade on click"><svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 2"/></svg></button>
+          <button data-m="isolate" title="Isolate on click"><svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="3.5" fill="currentColor"/><circle cx="9" cy="9" r="7" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".5"/></svg></button>
+          <button id="undoBtn" title="Undo (Ctrl+Z)"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M5 7h7a4 4 0 010 8H8M5 7l3-3M5 7l3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+          <button id="allBtn" title="Show everything again"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M2 9a7 7 0 1014 0A7 7 0 002 9zm7-3v6m-3-3h6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+        </div>
+        <div class="float" id="views">
+          <button data-v="A">Ant</button><button data-v="P">Post</button><button data-v="L">Left</button><button data-v="R">Right</button><button data-v="S">Sup</button><button data-v="I">Inf</button><button data-v="reset" title="Reset view">⟲</button>
+          <select id="colmode" aria-label="Colour mode"><option value="natural">Natural colours</option><option value="atlas">Atlas colours</option></select>
+        </div>
+        <div class="float" id="layerbox">
+          <div class="row"><input type="range" id="depth" min="0" max="5" step="1" value="3" aria-label="Peel depth"><label><input type="checkbox" id="ghostPeel" checked> Ghost outer layer</label></div>
+          <div id="layerticks"></div>
+          <div class="row" id="slicerow"><div class="seg2" id="sliceSeg"><button data-s="off" class="on">No slice</button><button data-s="ax">Axial</button><button data-s="cor">Coronal</button><button data-s="sag">Sagittal</button></div><label><input type="checkbox" id="sliceMri" checked> MRI on the cut</label></div>
+        </div>
+      </div>
+    </div>
+    <div id="dock">
+      <div class="mv" data-p="ax"><canvas></canvas><div class="hd"></div><div class="ctl"><button data-z="-">−</button><button data-z="+">+</button><button data-z="max" title="Enlarge">⤢</button></div></div>
+      <div class="mv" data-p="cor"><canvas></canvas><div class="hd"></div><div class="ctl"><button data-z="-">−</button><button data-z="+">+</button><button data-z="max" title="Enlarge">⤢</button></div></div>
+      <div class="mv" data-p="sag"><canvas></canvas><div class="hd"></div><div class="ctl"><button data-z="-">−</button><button data-z="+">+</button><button data-z="max" title="Enlarge">⤢</button></div></div>
+      <div id="dockbar"><span id="pv"><button data-pv="ax" class="on">Ax</button><button data-pv="cor">Cor</button><button data-pv="sag">Sag</button></span><button data-c="t1" class="on">T1</button><button data-c="t2">T2</button><label>Labels <input type="range" id="labA" min="0" max="100" value="30" aria-label="Label overlay opacity"></label></div>
+    </div>
+  </div>
+  <aside id="side"></aside>
+</main>
+<div id="toast"></div>
+<dialog id="help">
+  <h2>Controls and sources</h2>
+  <p><b>3D view.</b> Drag to rotate, right-drag or Shift-drag to pan, scroll or pinch to zoom. Click a structure to select it and send the MRI crosshair there. Double-click to focus. The slider peels skin → muscle → skull → brain → white matter → deep structures. Keys: <kbd>H</kbd> hide, <kbd>F</kbd> fade, <kbd>I</kbd> isolate, <kbd>Esc</kbd> deselect, <kbd>Ctrl Z</kbd> undo.</p>
+  <p><b>MRI.</b> Click or drag to move the crosshair, scroll to change slice, Ctrl-scroll or pinch to zoom, Shift-drag to pan, right-drag to change brightness and contrast, double-click to reset.</p>
+  <p><b>Data.</b> MRI (T1 MPRAGE and T2, 1 mm) and labels: SPL/PNL Brain Atlas, Surgical Planning Laboratory and Psychiatry Neuroimaging Laboratory, Brigham and Women's Hospital — one healthy volunteer. Resampled, cropped and intensity-normalised; surfaces built in your browser from the labels. Skull, arteries, cranial nerves, tentorium and eye parts: BodyParts3D, © The Database Center for Life Science, licensed under CC Attribution 4.0 International — modified (simplified and affinely fitted to this head, so expect 2–3 mm misfit). <a href="credits.html" target="_blank" rel="noopener">Full licence terms</a>.</p>
+  <p class="note">For learning only, not for clinical use. Dural sinuses, the falx and most lower cranial nerves are not in either dataset, so they are not shown.</p>
+  <form method="dialog"><button>Close</button></form>
+</dialog>
+<script>window.__MANIFEST={"total":13273123};</script>
+<script id="src-kbold">var KB_OLD={"skin":["Epidermis and dermis of the scalp and face.","Incision planning: keep the scalp flap base broad and the superficial temporal artery in the pedicle.",""],"muscle":["Temporalis muscle laterally and the posterior cervical muscles inferiorly.","In pterional approaches the temporalis is reflected inferiorly; interfascial dissection protects the frontal branch of the facial nerve.",""],"wm":["Myelinated axons of the centrum semiovale and corona radiata. Brighter than cortex on T1, darker on T2.","Deep white matter injury can sever projection fibres even when the overlying cortex is spared.",""],"sfg":["Dorsal frontal gyrus running alongside the interhemispheric fissure, lateral border is the superior frontal sulcus.","The posterior medial SFG contains the SMA; resection there causes SMA syndrome (transient contralateral akinesia, mutism if dominant).","Executive / motor planning"],"mfg":["Between the superior and inferior frontal sulci; contains the frontal eye field posteriorly.","Common transcortical corridor (e.g. MFG approach to the frontal horn) because it is relatively non-eloquent.",""],"ifg_op":["Posterior IFG, directly in front of the inferior precentral gyrus. With pars triangularis it forms Broca area in the dominant hemisphere.","Dominant-side injury causes expressive (Broca) aphasia; awake mapping is standard for nearby gliomas.","Expressive language (dominant)"],"ifg_tri":["Triangular middle part of the IFG between the ascending and horizontal rami of the Sylvian fissure.","Part of Broca area in the dominant hemisphere.","Expressive language (dominant)"],"ifg_orb":["Anterior-inferior IFG continuous with the orbital surface.","Relatively safe to traverse; used in transsylvian dissections of the anterior Sylvian fissure.",""],"precentral":["Primary motor cortex just anterior to the central sulcus. The \"hand knob\" is an omega-shaped bulge on axial images.","Injury causes contralateral weakness. Identify the central sulcus on axial MRI: the SFS meets the precentral sulcus, and the hand knob points posteriorly.","Contralateral motor weakness"],"orbitofrontal":["Orbital surface of the frontal lobe resting on the orbital roof.","Frequently contused in deceleration trauma. Retraction here in subfrontal approaches can injure olfactory tracts.",""],"rectus":["Straight gyrus on the medial orbital surface, lateral to it lies the olfactory sulcus.","Small resection of gyrus rectus is used to expose high-riding ACoA aneurysms.",""],"paracentral":["Medial continuation of the pre- and postcentral gyri around the top of the central sulcus.","Contains leg motor/sensory representation; parasagittal meningiomas here cause contralateral leg weakness.","Contralateral leg weakness"],"acc":["Medial limbic gyrus curving around the genu and body of the corpus callosum.","Cingulotomy target for intractable pain/OCD; the cingulate is traversed in the transcallosal approach.",""],"pcc":["Posterior cingulate and isthmus, continuing into the parahippocampal gyrus behind the splenium.","Part of the default mode network; posterior interhemispheric approaches to the pineal pass near it.",""],"postcentral":["Primary somatosensory cortex behind the central sulcus.","Injury causes contralateral sensory loss; phase reversal of SSEPs across the central sulcus confirms its location intraoperatively.","Contralateral sensory loss"],"spl":["Dorsal parietal cortex above the intraparietal sulcus.","Used as an entry for posterior transcortical approaches to the atrium (superior parietal lobule approach).",""],"smg":["Anterior inferior parietal lobule capping the posterior Sylvian ramus.","Dominant-side injury: conduction aphasia (arcuate fasciculus runs deep to it).","Conduction aphasia (dominant)"],"angular":["Posterior inferior parietal lobule capping the end of the superior temporal sulcus.","Dominant-side lesion: Gerstmann syndrome (agraphia, acalculia, finger agnosia, left–right confusion).","Gerstmann syndrome (dominant)"],"precuneus":["Medial parietal cortex between the paracentral lobule and the parieto-occipital sulcus.","Retracted in the posterior interhemispheric approach.",""],"stg":["Upper temporal gyrus below the Sylvian fissure. Its posterior part in the dominant hemisphere is Wernicke area.","Dominant posterior STG injury: receptive (Wernicke) aphasia. Anterior temporal lobectomy keeps resection of the dominant STG minimal.","Receptive language (dominant, posterior)"],"heschl":["Primary auditory cortex on the superior temporal plane, deep in the Sylvian fissure.","Unilateral injury is usually well tolerated because of bilateral auditory projections.",""],"mtg":["Between the superior and inferior temporal sulci.","The MTG is the classic transcortical corridor to the temporal horn (e.g. for selective amygdalohippocampectomy).",""],"itg":["Inferolateral temporal gyrus.","Subtemporal approaches elevate the ITG and fusiform gyri off the middle fossa floor; watch the vein of Labbé.",""],"fusiform":["Occipitotemporal gyrus between the occipitotemporal and collateral sulci.","Face and word recognition areas; bilateral injury causes prosopagnosia.",""],"parahip":["Medial temporal gyrus lateral to the midbrain; its anterior hook is the uncus.","Uncal herniation over the tentorial edge compresses CN III (blown pupil) and the cerebral peduncle.","Memory (with hippocampus)"],"tpole":["Anterior tip of the temporal lobe in the middle cranial fossa.","Removed in standard anterior temporal lobectomy (typically up to 3.5 cm dominant, 4.5–5 cm non-dominant).",""],"cuneus":["Medial occipital wedge between the parieto-occipital and calcarine sulci.","Contains the upper bank of the calcarine cortex (lower contralateral visual field).",""],"lingual":["Medial occipital gyrus below the calcarine sulcus.","Contains the lower bank of V1 (upper contralateral visual field quadrant).",""],"latocc":["Lateral occipital convexity.","Occipital approaches here risk a contralateral homonymous field defect if the optic radiation or V1 is breached.",""],"v1":["Primary visual cortex lining both banks of the calcarine fissure.","Injury causes a contralateral homonymous hemianopia, often with macular sparing from dual blood supply.","Contralateral hemianopia"],"insula":["Cortex hidden at the floor of the Sylvian fissure, covered by the frontal, parietal and temporal opercula.","Insular gliomas are approached transsylvian or transcortical; lenticulostriate arteries limit the medial resection margin.","Lenticulostriate stroke risk"],"caudate_h":["Caudate head forming the lateral wall of the frontal horn.","The caudate head bulges into the frontal horn; its atrophy (boxcar ventricles) is a sign of Huntington disease. Catheters that drift laterally from Kocher point end up here.",""],"putamen":["Lateral part of the lentiform nucleus, separated from the insula by the external capsule, claustrum and extreme capsule.","Most common site of hypertensive haemorrhage (lenticulostriate arteries).",""],"gpe":["Outer segment of the pallidum, medial to the putamen; T2 dark from iron.","Part of the indirect pathway of the basal ganglia.",""],"gpi":["Inner pallidal segment, the main basal ganglia output nucleus.","DBS target for dystonia and Parkinson disease; target sits ~2–3 mm anterior to the MCP, 19–21 mm lateral, 4–5 mm below the AC–PC line. Optic tract lies just below.",""],"thal_ant":["Anterior thalamic nucleus, part of the Papez circuit, receives the mammillothalamic tract.","DBS target for refractory focal epilepsy (SANTE trial).",""],"thal_md":["Large medial thalamic nucleus projecting to prefrontal cortex.","Bilateral paramedian thalamic infarcts (artery of Percheron) cause hypersomnolence and memory loss.",""],"thal_vl":["Ventral lateral nucleus including VIM, the cerebellothalamic relay.","VIM is the DBS / focused ultrasound target for essential tremor: ~14–15 mm lateral to midline (or 11 mm lateral to the 3rd ventricle wall), ~25% of AC–PC length anterior to PC.",""],"thal_vp":["Ventral posterior nuclei, the somatosensory relay (VPL body, VPM face).","Stimulation that is too posterior from a VIM electrode produces paraesthesias; Dejerine–Roussy pain follows VP infarcts.",""],"pulvinar":["Posterior thalamic pole overhanging the quadrigeminal cistern.","Visible from the supracerebellar infratentorial approach above the pineal region.",""],"stn":["Small lens-shaped nucleus below the thalamus and above the substantia nigra.","DBS target for Parkinson disease: ~12 mm lateral, 2–3 mm posterior to MCP, 4 mm below AC–PC. On T2 it is dark and sits just anterolateral to the red nucleus.",""],"rednuc":["Round iron-rich nucleus in the midbrain tegmentum, very dark on T2.","Used as an internal landmark for STN targeting (STN lies anterolateral to its anterior border).",""],"sn":["Pigmented band dorsal to the cerebral peduncle.","Dopaminergic loss here causes Parkinson disease; a DBS lead that is too deep enters the SN.",""],"hypothal":["Floor and lower walls of the third ventricle.","Hypothalamic injury (e.g. craniopharyngioma resection) causes diabetes insipidus, hyperphagia and thermoregulatory failure.","Endocrine / autonomic"],"mamm":["Paired nuclei at the posterior hypothalamus where the fornices end.","Atrophy in Wernicke–Korsakoff syndrome. Endoscopic third ventriculostomy perforates the floor just anterior to them.",""],"amyg":["Almond-shaped nucleus in the anteromedial temporal lobe, anterior to the hippocampal head and temporal horn tip.","Resected in amygdalohippocampectomy for mesial temporal sclerosis.",""],"hippo":["Curved grey matter structure in the floor and medial wall of the temporal horn.","Mesial temporal sclerosis: atrophy and T2/FLAIR hyperintensity. Bilateral injury causes profound anterograde amnesia.","Memory"],"claustrum":["Thin grey sheet between the external and extreme capsules.","Marks the lateral border of the lentiform nucleus region during insular resection.",""],"accumbens":["Ventral striatum where the caudate head and putamen meet below the anterior limb of the internal capsule.","Investigational DBS target for addiction and depression.",""],"cc_body":["Main commissural trunk forming the roof of the lateral ventricles.","Transcallosal approach: a 2 cm callosotomy in the anterior body (in front of the foramen of Monro) gives access to the lateral and third ventricles with little deficit.",""],"fornix":["Arching output tract of the hippocampus running under the corpus callosum to the mammillary bodies.","The fornix forms the anterior–superior border of the foramen of Monro; bilateral injury during colloid cyst surgery causes severe memory loss.","Memory (bilateral)"],"ac":["Compact commissure crossing in front of the fornix columns; origin of the AC–PC stereotactic coordinate system.","Stereotactic coordinates are given relative to the AC–PC line and the mid-commissural point (MCP).",""],"septum":["Thin membrane between the frontal horns, from the corpus callosum to the fornix.","Endoscopic septostomy links isolated lateral ventricles; the septal vein runs on it to the foramen of Monro.",""],"lv_body":["Body of the lateral ventricle above the thalamus, under the corpus callosum.","Choroid plexus and the thalamostriate vein lie along its floor.",""],"lv_temp":["Inferior horn in the temporal lobe, with the hippocampus in its floor.","Dilated temporal horns are an early sign of hydrocephalus. Entry point for amygdalohippocampectomy.",""],"v3":["Midline slit between the thalami; floor is the hypothalamus.","Endoscopic third ventriculostomy fenestrates the floor between the mammillary bodies and the infundibular recess.",""],"aqueduct":["Narrow channel through the midbrain linking the third and fourth ventricles.","Aqueductal stenosis causes triventricular hydrocephalus, treated by ETV.",""],"v4":["Tent-shaped cavity between the pons/medulla and the cerebellum.","Floor = facial colliculus, hypoglossal and vagal trigones; telovelar approach opens it without splitting the vermis.",""],"tectum":["Superior and inferior colliculi forming the roof of the midbrain behind the aqueduct.","Pineal tumours compress the superior colliculus: Parinaud syndrome (upgaze palsy).","Vertical gaze"],"tegmentum":["Central midbrain containing CN III/IV nuclei, red nucleus and reticular formation.","Brainstem — no-go zone; entry only via defined safe zones in cavernoma surgery.","Catastrophic (coma, CN palsies)"],"pons":["Ventral pons with transverse pontocerebellar fibres; the basilar artery lies in front.","Brainstem — no-go zone. Diffuse midline gliomas are not resected.","Catastrophic"],"medulla":["Lower brainstem with pyramids, olives and lower cranial nerve nuclei.","Tonsillar herniation compresses the medulla (respiratory arrest).","Respiratory / cardiovascular arrest"],"cb_wm":["Branching core white matter of the cerebellum.","",""],"vermis":["Midline cerebellum.","Vermian splitting can cause cerebellar mutism (especially in children); telovelar approach avoids it.","Truncal ataxia / mutism"],"cb_ctx":["Folia of the cerebellar hemispheres.","Hemisphere injury causes ipsilateral limb ataxia; this is usually well tolerated in tumour resection.","Ipsilateral ataxia"],"dentate":["Largest deep cerebellar nucleus, wavy and T2 dark.","Origin of the dentatorubrothalamic tract — the tremor pathway targeted at VIM.",""],"tonsil":["Inferomedial cerebellar lobule above the foramen magnum.","Chiari I malformation: tonsils >5 mm below the foramen magnum.",""],"pit_a":["Adenohypophysis in the sella turcica.","Endoscopic endonasal transsphenoidal surgery reaches it through the sphenoid sinus.",""],"pit_p":["Neurohypophysis with the characteristic T1 \"bright spot\".","Loss of the bright spot is seen in central diabetes insipidus.",""],"stalk":["Stalk joining the hypothalamus to the pituitary.","Stalk injury causes the triphasic response (DI → SIADH → DI).",""],"chiasm":["Crossing of nasal retinal fibres above the diaphragma sellae.","Compression from below causes bitemporal hemianopia.","Bitemporal hemianopia"],"optnerve":["From the globe through the optic canal to the chiasm.","Unroofing the optic canal (anterior clinoidectomy) mobilises it in paraclinoid aneurysm surgery.","Monocular blindness"],"opttract":["From chiasm around the cerebral peduncle to the lateral geniculate body.","Lies just under the GPi — inferior GPi stimulation produces phosphenes.","Contralateral homonymous hemianopia"],"pineal":["Midline gland above the tectum, often calcified in adults.","Pineal region approaches: supracerebellar infratentorial or occipital transtentorial.",""],"cn3":["Exits the interpeduncular fossa between PCA and SCA, runs to the cavernous sinus.","PComm aneurysm or uncal herniation compress it: ptosis, \"down and out\" eye, fixed dilated pupil.","Ptosis / mydriasis"],"cn5":["Large nerve leaving the mid-lateral pons toward Meckel cave.","Microvascular decompression for trigeminal neuralgia (usually SCA compression) via a retrosigmoid craniotomy.","Facial numbness"],"cn6":["From the pontomedullary junction up the clivus through Dorello canal.","Long intracranial course makes it a false-localising sign with raised ICP.","Lateral gaze palsy"],"ica":["Ascends through the petrous bone and cavernous sinus, then bifurcates into ACA and MCA.","Opticocarotid and carotid-oculomotor windows are the working corridors in pterional surgery.","Massive stroke / haemorrhage"],"mca":["M1 runs laterally to the limen insulae, M2 branches over the insula, M3/M4 exit the Sylvian fissure.","Lenticulostriate perforators from M1 supply the internal capsule — preserve them.","Contralateral hemiplegia / aphasia"],"aca":["A1 crosses over the optic chiasm; A2 ascends in front of the genu; pericallosal artery runs on the corpus callosum.","Both pericallosal arteries are encountered on the callosum in the transcallosal approach.","Contralateral leg weakness"],"acom":["Joins the two A1 segments above the chiasm.","Most common site of intracranial aneurysms.",""],"pcom":["Links ICA and PCA; CN III runs just below it.","PComm aneurysm presents with a painful pupil-involving CN III palsy.",""],"basilar":["Formed by the vertebrals at the pontomedullary junction, runs in the prepontine cistern.","Basilar thrombosis is catastrophic; basilar tip aneurysms are reached via pterional/orbitozygomatic or subtemporal approaches.","Catastrophic"],"vert":["Enters through the foramen magnum and joins its partner to form the basilar artery.","At C1 the V3 segment lies on the posterior arch — limit lateral bone removal in Chiari decompression to ~1.5 cm from midline.",""],"pca":["Wraps around the midbrain in the ambient cistern to supply the occipital lobe.","Compressed in transtentorial herniation → occipital infarction.","Contralateral hemianopia"],"sca":["Runs around the upper pons below CN III; often the offending vessel in trigeminal neuralgia.","",""],"pica":["Loops around the medulla and over the cerebellar tonsil.","Seen on opening the cisterna magna; tonsillar loops must be protected in Chiari surgery.","Lateral medullary syndrome"],"tent":["Dural tent separating the cerebrum from the cerebellum; its free edge forms the incisura around the midbrain.","Transtentorial herniation of the uncus occurs over the free edge.",""],"bone":["Inner and outer tables of the calvarium and skull base. Signal void on MRI.","Burr holes go through both tables; the inner table is often more irregular, so craniotome footplates must stay in the epidural plane.",""]};
+</script>
+<script id="src-kb">// Knowledge base: systems, names, colours, descriptions and surgical approaches.
+var KB = (function () {
+  // layer: peel depth at which the system disappears (0 skin … 5 deep)
+  var SYS = [
+    ['skin', 'Skin', 0, [224, 178, 152]],
+    ['muscle', 'Muscles of head & neck', 1, [172, 72, 60]],
+    ['bone', 'Skull & cervical spine', 2, [228, 219, 196]],
+    ['eye', 'Eye & orbit', 2, [236, 231, 222]],
+    ['dura', 'Dura (tentorium)', 2, [196, 178, 160]],
+    ['cortex', 'Cerebral cortex', 3, [226, 176, 164]],
+    ['cereb', 'Cerebellum', 3, [214, 160, 146]],
+    ['brainstem', 'Brainstem', 3, [222, 196, 176]],
+    ['nerve', 'Cranial nerves & visual pathway', 3, [240, 204, 96]],
+    ['artery', 'Arteries', 4, [200, 46, 42]],
+    ['wm', 'White matter', 4, [242, 234, 216]],
+    ['tracts', 'Commissures & tracts', 5, [246, 240, 226]],
+    ['basal', 'Basal ganglia & related nuclei', 5, [178, 150, 138]],
+    ['thal', 'Thalamus', 5, [196, 160, 150]],
+    ['limbic', 'Hippocampus & amygdala', 5, [210, 176, 112]],
+    ['hypo', 'Hypothalamus, pituitary & pineal', 5, [214, 150, 140]],
+    ['vent', 'Ventricles', 5, [96, 160, 218]]
+  ];
+  var LAYERS = ['Skin', 'Muscle', 'Skull', 'Brain', 'White matter', 'Deep'];
+  var LOBE = {
+    frontal: /superior frontal|middle frontal|inferior frontal|lateral orbital|straight gyrus|frontal pole|precentral|paracentral/,
+    parietal: /postcentral|superior parietal|inferior parietal|supramarginal|precuneus/,
+    temporal: /temporal|fusiform|parahippocampal|ambiens/,
+    occipital: /occipital|lingual|cuneus|visual cortex/,
+    limbic: /cingulate/,
+    insula: /insula|limen/
+  };
+  var LOBE_TINT = { frontal: [228, 176, 166], parietal: [224, 182, 160], temporal: [230, 168, 156], occipital: [220, 174, 172], limbic: [216, 164, 168], insula: [232, 182, 160] };
+
+  function spl(v, raw) {
+    var n = raw.toLowerCase(), sys = 'tracts', lobe = '';
+    if ((v >= 1000 && v < 1100) || (v >= 2000 && v < 2100)) { sys = 'cortex'; for (var k in LOBE) if (LOBE[k].test(n)) { lobe = k; break; } }
+    else if (v === 2 || v === 41) sys = 'wm';
+    else if ([3004, 142, 3005, 3007, 100, 200, 500, 501].indexOf(v) >= 0) sys = 'tracts';
+    else if ([11, 50, 12, 51, 13, 52, 25, 83, 26, 58, 3000, 3001, 390, 391, 66, 71, 79, 84].indexOf(v) >= 0) sys = 'basal';
+    else if ([17, 53, 18, 54].indexOf(v) >= 0) sys = 'limbic';
+    else if (v >= 502 && v <= 525) sys = 'thal';
+    else if ((v >= 380 && v <= 389) || [3002, 3003, 3008, 3011, 3012, 72].indexOf(v) >= 0) sys = 'hypo';
+    else if ([4, 5, 43, 44, 24, 19, 15, 96].indexOf(v) >= 0) sys = 'vent';
+    else if ([40, 35, 61].indexOf(v) >= 0 || (v >= 3020 && v <= 3033)) sys = 'brainstem';
+    else if (v >= 300 && v <= 367) sys = 'cereb';
+    else if (v === 7 || v === 46) sys = 'cereb';
+    else if (v >= 371 && v <= 377) sys = 'cereb';
+    else if ([77, 215, 85, 78, 216].indexOf(v) >= 0) sys = 'nerve';
+    else if (v === 4027 || v === 4028 || (v >= 4011 && v <= 4022)) sys = 'eye';
+    else if (v >= 4000) sys = 'muscle';
+    var layer = null;
+    if (v === 7 || v === 46) layer = 4;           // cerebellar white matter
+    if (v >= 371 && v <= 377) layer = 5;          // deep cerebellar nuclei
+    return { sys: sys, lobe: lobe, layer: layer };
+  }
+
+  var LOB = { 'I II': ['I–II', 'lingula'], 'III': ['III', 'central lobule'], 'IV': ['IV', 'culmen (anterior lobe)'], 'V': ['V', 'culmen (anterior lobe)'], 'VI': ['VI', 'declive / simple lobule'],
+    'VIIAf': ['VIIAf', 'folium'], 'VIIAt': ['VIIAt', 'tuber'], 'VIIA crusI': ['Crus I', 'superior semilunar lobule'], 'VIIA crusII': ['Crus II', 'inferior semilunar lobule'],
+    'VIIB': ['VIIB', 'paramedian (gracile) lobule'], 'VIIIA': ['VIIIA', 'biventral lobule / pyramis'], 'VIIIB': ['VIIIB', 'biventral lobule / pyramis'], 'IX': ['IX', 'tonsil / uvula'], 'X': ['X', 'flocculonodular lobe'] };
+  var ZONE = { v: 'vermis', m: 'paravermis', l: 'hemisphere', l1: 'hemisphere', l2: 'hemisphere' };
+
+  function pretty(raw) {
+    var s = ' ' + raw + ' ', side = '';
+    if (/ left /i.test(s)) side = 'L'; else if (/ right /i.test(s)) side = 'R';
+    var b = s.replace(/ (left|right)(?= )/gi, '').replace(/\s+/g, ' ').trim();
+    var m = b.match(/^(I II|III|IV|V|VI|VIIAf|VIIAt|VIIA crusI|VIIA crusII|VIIB|VIIIA|VIIIB|IX|X) (v|m|l|l1|l2)$/);
+    if (m) { var L = LOB[m[1]]; b = 'Cerebellar lobule ' + L[0] + ' (' + ZONE[m[2]] + (m[2] === 'l2' ? ', inferior part' : m[2] === 'l1' ? ', superior part' : '') + ') — ' + L[1]; }
+    var rep = [[/^part of midbrain$/, 'Midbrain'], [/^visual cortex$/, 'Pericalcarine cortex (V1)'], [/^FaGE nuclei$/, 'Fastigial, globose & emboliform nuclei'],
+      [/^superior temporal gyrus \(banks of superior temporal sulcus\)$/, 'Banks of the superior temporal sulcus'], [/^inferior parietal lobule$/, 'Inferior parietal lobule (angular gyrus)'],
+      [/^straight gyrus$/, 'Gyrus rectus (straight gyrus)'], [/^visual cortex$/, 'Pericalcarine cortex'], [/^pellucid septum$/, 'Septum pellucidum'], [/^aqueduct$/, 'Cerebral aqueduct'],
+      [/^infundibulum of neurohypophysis$/, 'Infundibulum (pituitary stalk)'], [/^Dentate nucleus$/, 'Dentate nucleus'], [/^white matter of hemisphere of cerebellum$/, 'Cerebellar white matter'],
+      [/^white matter of cerebral hemisphere$/, 'Cerebral white matter'], [/^globus pallidus pars externa$/, 'Globus pallidus externus (GPe)'], [/^globus pallidus pars interna$/, 'Globus pallidus internus (GPi)'],
+      [/^subthalamic nucleus$/, 'Subthalamic nucleus (STN)'], [/^ventral lateral thalamic nucleus$/, 'Ventral lateral nucleus (VL / Vim)'], [/^ventral posterolateral thalamic nucleus$/, 'Ventral posterolateral nucleus (VPL)'],
+      [/^ventral posteromedial thalamic nucleus$/, 'Ventral posteromedial nucleus (VPM)'], [/^anterior part of middle frontal gyrus$/, 'Middle frontal gyrus, anterior part'], [/^posterior part of middle frontal gyrus$/, 'Middle frontal gyrus, posterior part'],
+      [/^opercular part of inferior frontal gyrus$/, 'Inferior frontal gyrus, pars opercularis'], [/^triangular part of inferior frontal gyrus$/, 'Inferior frontal gyrus, pars triangularis'], [/^orbital part of inferior frontal gyrus$/, 'Inferior frontal gyrus, pars orbitalis'],
+      [/^caudal part of anterior cingulate gyrus$/, 'Anterior cingulate gyrus, caudal part'], [/^rostral part of anterior cingulate gyrus$/, 'Anterior cingulate gyrus, rostral part'], [/^isthmus of cingulate gyrus$/, 'Cingulate isthmus'],
+      [/^fornix of forebrain$/, 'Fornix'], [/^temporal horn of lateral ventricle$/, 'Lateral ventricle, temporal horn'], [/^lateral ventricle$/, 'Lateral ventricle'], [/^levator palpebrae superioris$/, 'Levator palpebrae superioris']];
+    for (var i = 0; i < rep.length; i++) if (rep[i][0].test(b)) { b = b.replace(rep[i][0], rep[i][1]); break; }
+    b = b.charAt(0).toUpperCase() + b.slice(1);
+    return { base: b, side: side };
+  }
+
+  // name pattern -> description key (first match wins)
+  var MAP = [
+    [/precentral gyrus/, 'precentral'], [/postcentral gyrus/, 'postcentral'], [/superior frontal gyrus/, 'sfg'], [/middle frontal gyrus/, 'mfg'], [/opercular/, 'ifg_op'], [/triangular/, 'ifg_tri'],
+    [/pars orbitalis|orbital part/, 'ifg_orb'], [/lateral orbital|orbital gyrus/, 'orbitofrontal'], [/rectus \(|straight gyrus/, 'rectus'], [/paracentral/, 'paracentral'], [/anterior cingulate/, 'acc'],
+    [/posterior cingulate|isthmus/, 'pcc'], [/frontal pole/, 'frontalpole'], [/superior parietal/, 'spl'], [/supramarginal/, 'smg'], [/inferior parietal|angular/, 'angular'], [/precuneus/, 'precuneus'],
+    [/transverse temporal/, 'heschl'], [/banks of the superior temporal/, 'sts'], [/superior temporal/, 'stg'], [/middle temporal/, 'mtg'], [/inferior temporal/, 'itg'], [/fusiform/, 'fusiform'],
+    [/parahippocampal|ambiens/, 'parahip'], [/temporal pole/, 'tpole'], [/precuneus/, 'precuneus'], [/cuneus/, 'cuneus'], [/lingual/, 'lingual'], [/lateral occipital|occipital lobe/, 'latocc'], [/pericalcarine/, 'v1'],
+    [/limen/, 'limen'], [/insula/, 'insula'], [/caudate/, 'caudate_h'], [/putamen/, 'putamen'], [/\(gpe\)/, 'gpe'], [/\(gpi\)|globus pallidus/, 'gpi'], [/anterior thalamic/, 'thal_ant'], [/dorsomedial/, 'thal_md'],
+    [/ventral lateral|ventral anterior/, 'thal_vl'], [/\(vpl\)|\(vpm\)/, 'thal_vp'], [/pulvinar/, 'pulvinar'], [/lateral geniculate/, 'lgn'], [/medial geniculate/, 'mgn'], [/centromedian/, 'cm'],
+    [/lateral dorsal|lateral posterior thalamic/, 'ldlp'], [/internal medullary lamina/, 'iml'], [/\(stn\)/, 'stn'], [/red nucleus/, 'rednuc'], [/substantia nigra/, 'sn'], [/hypothalamus/, 'hypothal'],
+    [/mammillothalamic/, 'mtt'], [/mammillary/, 'mamm'], [/amygdala/, 'amyg'], [/hippocampus/, 'hippo'], [/claustrum/, 'claustrum'], [/accumbens/, 'accumbens'], [/corpus callosum/, 'cc_body'],
+    [/commissure of fornix|^fornix|fornix/, 'fornix'], [/anterior commissure/, 'ac'], [/septum pellucidum/, 'septum'], [/temporal horn/, 'lv_temp'], [/lateral ventricle/, 'lv_body'], [/third ventricle/, 'v3'],
+    [/aqueduct/, 'aqueduct'], [/fourth ventricle/, 'v4'], [/brachi.*colliculus/, 'brachium'], [/colliculus/, 'tectum'], [/^midbrain/, 'tegmentum'], [/^pons/, 'pons'], [/medulla/, 'medulla'],
+    [/cerebellar white/, 'cb_wm'], [/dentate/, 'dentate'], [/fastigial/, 'fage'], [/lobule .*\(vermis/, 'vermis'], [/lobule (ix|x) |tonsil|flocculo/, 'tonsil'], [/cerebellar lobule/, 'cb_ctx'],
+    [/adenohypophysis/, 'pit_a'], [/neurohypophysis/, 'pit_p'], [/infundibulum/, 'stalk'], [/optic chiasm/, 'chiasm'], [/optic nerve/, 'optnerve'], [/optic tract/, 'opttract'], [/pineal/, 'pineal'],
+    [/cerebral white/, 'wm'], [/internal carotid/, 'ica'], [/ophthalmic artery/, 'ophth_a'], [/anterior choroidal/, 'achor'], [/anterolateral central|lenticulostriate/, 'lsa'],
+    [/middle cerebral|frontobasal|prefrontal artery|precentral sulcus|central sulcus|postcentral sulcus|parietal artery|temporal artery|angular gyrus|temporal branch/, 'mca'],
+    [/anterior cerebral|pericallosal|callosomarginal|medial frontobasal/, 'aca'], [/anterior communicating/, 'acom'], [/posterior communicating/, 'pcom'], [/basilar/, 'basilar'], [/pontine artery/, 'pontine'],
+    [/vertebral artery/, 'vert'], [/thalamoperforating|thalamogeniculate|posteromedial central/, 'thalperf'], [/choroidal artery/, 'pchor'],
+    [/posterior cerebral|occipital artery|splenial/, 'pca'], [/superior cerebellar/, 'sca'], [/anterior inferior cerebellar/, 'aica'], [/posterior inferior cerebellar/, 'pica'], [/spinal artery/, 'asa'],
+    [/tentorium/, 'tent'], [/oculomotor/, 'cn3'], [/trochlear nerve/, 'cn4'], [/ophthalmic nerve|frontal nerve|supra-orbital|supratrochlear|nasociliary|lacrimal nerve|ethmoidal nerve|infratrochlear|ciliary nerve/, 'v1n'],
+    [/ciliary ganglion/, 'ciliary'], [/abducens/, 'cn6'], [/frontal bone/, 'b_frontal'], [/parietal bone/, 'b_parietal'], [/temporal bone/, 'b_temporal'], [/occipital bone/, 'b_occipital'], [/sphenoid bone/, 'b_sphenoid'],
+    [/^ethmoid/, 'b_ethmoid'], [/maxilla/, 'b_maxilla'], [/mandible/, 'b_mandible'], [/zygomatic bone/, 'b_zygoma'], [/^atlas/, 'b_atlas'], [/^axis/, 'b_axis'], [/vertebra/, 'b_c3'], [/hyoid/, 'b_hyoid'],
+    [/nasal bone|lacrimal bone|palatine bone|vomer|concha/, 'b_face'], [/teeth/, 'teeth'], [/eyeball/, 'eyeball'], [/lens|cornea|iris/, 'eyeparts'], [/lacrimal gland/, 'lacrimal'],
+    [/rectus$|oblique$/, 'eom'], [/levator palpebrae/, 'lps'], [/temporalis/, 'temporalis'], [/masseter/, 'masseter'], [/pterygoid/, 'pterygoid'], [/sternocleidomastoid/, 'scm'], [/trapezius/, 'trapezius'],
+    [/splenius|semispinalis|longissimus/, 'neckext'], [/rectus capitis|oblique capitis/, 'subocc'], [/longus|scalen/, 'prevert'], [/tongue|glossus/, 'tongue'], [/veli palatini|palato|uvula|constrictor|stylopharyngeus/, 'pharynx'],
+    [/zygomaticus|nasalis|levator labii|buccinator/, 'facial'], [/digastric|stylohyoid/, 'suprahyoid'], [/^skin/, 'skin']
+  ];
+
+  // descriptions not in the earlier write-ups: [description, pearl, deficit]
+  var NEW = {
+    frontalpole: ['Most anterior tip of the frontal lobe (Brodmann 10), part of the prefrontal cortex.', 'Frontal pole lesions can be clinically silent; bifrontal disease shows as abulia and disinhibition.', ''],
+    sts: ['Cortex lining the banks of the superior temporal sulcus: multisensory integration, biological motion and face/voice processing.', 'The STS is a reliable landmark separating the superior and middle temporal gyri on axial and sagittal MRI.', ''],
+    limen: ['Limen insulae: the threshold where the insula meets the anterior perforated substance at the Sylvian stem.', 'M1 bifurcates near the limen; it marks the anterior limit of a safe insular resection.', ''],
+    lgn: ['Lateral geniculate body: thalamic relay of the visual pathway, receiving the optic tract and projecting the optic radiation.', 'Lesions give a contralateral homonymous (often wedge-shaped) field defect.', 'Contralateral homonymous hemianopia'],
+    mgn: ['Medial geniculate body: thalamic relay of the auditory pathway from the inferior colliculus to Heschl gyrus.', 'Unilateral lesions rarely cause deafness because auditory input is bilateral.', ''],
+    cm: ['Centromedian nucleus: intralaminar thalamic nucleus linked to the basal ganglia and arousal.', 'A neuromodulation target for generalised epilepsy and Tourette syndrome.', ''],
+    ldlp: ['Lateral dorsal and lateral posterior thalamic nuclei: association nuclei linked to the cingulate and parietal cortex.', 'Lie dorsal to the ventral tier (VL, VPL), separated by the internal medullary lamina.', ''],
+    iml: ['Internal medullary lamina: a sheet of white matter dividing the thalamus into anterior, medial and lateral nuclear groups.', 'Intralaminar nuclei (including centromedian) sit inside it.', ''],
+    mtt: ['Mammillothalamic tract: links the mammillary bodies to the anterior thalamic nucleus in the Papez circuit.', 'Damage contributes to amnesia in thalamic strokes and Wernicke–Korsakoff syndrome.', 'Anterograde amnesia'],
+    brachium: ['Brachia of the colliculi: fibre bundles linking the superior colliculus to the LGN and the inferior colliculus to the MGN.', 'They run along the lateral midbrain toward the thalamus.', ''],
+    fage: ['Fastigial, globose and emboliform nuclei: deep cerebellar nuclei medial to the dentate, serving the vermis and paravermis.', 'The fastigial nucleus sits in the roof of the fourth ventricle — at risk in vermian approaches.', ''],
+    ophth_a: ['Ophthalmic artery: first intradural branch of the ICA, entering the orbit below the optic nerve.', 'Its origin marks the start of the supraclinoid ICA; paraclinoid aneurysms arise nearby.', 'Monocular blindness'],
+    achor: ['Anterior choroidal artery: thin ICA branch supplying the posterior limb of the internal capsule, optic tract and choroid plexus.', 'Clipping or sacrificing it causes hemiplegia, hemianaesthesia and hemianopia.', 'Contralateral hemiplegia'],
+    lsa: ['Lenticulostriate (anterolateral central) arteries: perforators from M1 supplying the basal ganglia and internal capsule.', 'End arteries: injury gives capsular stroke. Preserve them during insular and Sylvian dissection.', 'Contralateral hemiplegia'],
+    pontine: ['Pontine branches of the basilar artery: paramedian and circumferential perforators supplying the pons.', 'Occlusion causes pontine infarcts, up to locked-in syndrome.', ''],
+    thalperf: ['Thalamoperforating and thalamogeniculate arteries: perforators from P1/PComm and P2 supplying the thalamus.', 'A single artery of Percheron can supply both medial thalami.', ''],
+    pchor: ['Posterior choroidal arteries from the PCA: supply the choroid plexus, pulvinar and fornix.', 'They feed intraventricular tumours and AVMs at the atrium.', ''],
+    aica: ['Anterior inferior cerebellar artery: from the lower basilar, loops near CN VII–VIII and supplies the anterior inferior cerebellum.', 'Its labyrinthine branch supplies the inner ear; injury causes sudden deafness.', ''],
+    asa: ['Anterior spinal artery: formed from both vertebral arteries, runs down the anterior median fissure.', 'Supplies the anterior two-thirds of the cord and the medial medulla.', ''],
+    cn4: ['Trochlear nerve (CN IV): the only nerve exiting the dorsal brainstem; it wraps around the midbrain to the superior oblique.', 'Long, thin course along the tentorial edge makes it vulnerable in tentorial and pineal surgery.', 'Vertical diplopia'],
+    v1n: ['Ophthalmic division of the trigeminal nerve (V1) and its branches: frontal, supraorbital, supratrochlear, lacrimal and nasociliary.', 'Supraorbital nerve injury in a frontal craniotomy causes forehead numbness. The corneal reflex rides on the nasociliary nerve.', 'Forehead / corneal numbness'],
+    ciliary: ['Ciliary ganglion: parasympathetic ganglion behind the globe relaying CN III fibres to the pupil and lens.', 'Explains why a compressive CN III palsy blows the pupil.', ''],
+    b_frontal: ['Frontal bone: forehead, orbital roofs and the frontal sinus.', 'Opening the frontal sinus in a bifrontal craniotomy needs cranialisation to prevent CSF leak and mucocele.', ''],
+    b_parietal: ['Parietal bones: paired bones forming the vault, meeting at the sagittal suture over the SSS.', 'Stay off the midline with burr holes: the SSS and bridging veins lie under the sagittal suture.', ''],
+    b_temporal: ['Temporal bone: squama, mastoid and petrous parts, housing the middle and inner ear and the IAC.', 'The asterion and the mastoid emissary vein guide the retrosigmoid keyhole over the transverse–sigmoid junction.', ''],
+    b_occipital: ['Occipital bone: forms the posterior fossa, foramen magnum and the grooves of the transverse sinuses.', 'The inion approximates the torcula; the superior nuchal line approximates the transverse sinus.', ''],
+    b_sphenoid: ['Sphenoid bone: central skull-base bone with the sella turcica, wings, clinoid processes and the sphenoid sinus.', 'Drilling the lesser wing and anterior clinoid widens the pterional corridor to the ICA and optic nerve.', ''],
+    b_ethmoid: ['Ethmoid bone: cribriform plate, air cells and the lamina papyracea.', 'A thin cribriform plate explains anterior skull-base CSF leaks and anosmia after trauma.', ''],
+    b_maxilla: ['Maxilla: upper jaw, maxillary sinus and floor of the orbit.', 'The endonasal corridor runs between the maxillae and the nasal septum to reach the sphenoid.', ''],
+    b_mandible: ['Mandible: lower jaw, articulating with the temporal bone at the TMJ.', 'The condyle sits just in front of the external auditory canal — a landmark for lateral skull-base approaches.', ''],
+    b_zygoma: ['Zygomatic bone: cheekbone and lateral orbital rim, linked to the temporal bone by the zygomatic arch.', 'Taking down the arch (orbitozygomatic approach) lowers the temporalis for a flatter view of the skull base.', ''],
+    b_atlas: ['Atlas (C1): ring-shaped vertebra carrying the skull, with the vertebral artery in a groove on its posterior arch.', 'Stay within 1.5 cm of the midline on C1 posteriorly to avoid the vertebral artery.', ''],
+    b_axis: ['Axis (C2): its dens projects up into the atlas ring, the pivot for head rotation.', 'Basilar invagination of the dens compresses the medulla.', ''],
+    b_c3: ['Third cervical vertebra: a typical cervical vertebra with transverse foramina for the vertebral arteries.', '', ''],
+    b_hyoid: ['Hyoid bone: U-shaped bone at C3, anchoring the tongue and suprahyoid muscles.', '', ''],
+    b_face: ['Small facial bones: nasal, lacrimal, palatine, vomer and the inferior nasal conchae.', 'The vomer and septum are taken down to open a binostril endonasal corridor.', ''],
+    teeth: ['Permanent teeth of the upper and lower jaws.', '', ''],
+    eyeball: ['Globe: sclera, cornea, lens and vitreous, moved by six extraocular muscles.', 'On axial MRI the optic nerve, globe and chiasm line up in the orbitomeatal plane.', ''],
+    eyeparts: ['Anterior parts of the eye: cornea, iris and lens.', '', ''],
+    lacrimal: ['Lacrimal gland in the superolateral orbit, supplied by the lacrimal artery and nerve.', '', ''],
+    eom: ['Extraocular muscles: four recti and two obliques moving the globe, innervated by CN III, IV and VI (LR6 SO4).', 'Muscle-cone anatomy guides the approach to orbital tumours.', 'Diplopia'],
+    lps: ['Levator palpebrae superioris: raises the upper lid (CN III with a sympathetic Müller component).', 'Ptosis plus a blown pupil means a CN III palsy.', 'Ptosis'],
+    temporalis: ['Temporalis: fan-shaped muscle of mastication over the temporal fossa, supplied by deep temporal arteries.', 'Interfascial dissection protects the frontal branch of the facial nerve in pterional approaches.', ''],
+    masseter: ['Masseter: powerful elevator of the mandible over the ramus.', '', ''],
+    pterygoid: ['Medial and lateral pterygoids: muscles of mastication in the infratemporal fossa (V3).', 'The infratemporal fossa approach works around them to reach the lateral skull base.', ''],
+    scm: ['Sternocleidomastoid: inserts on the mastoid; supplied by CN XI.', 'Its mastoid insertion is reflected in retrosigmoid and far-lateral approaches.', ''],
+    trapezius: ['Trapezius: large back muscle reaching the superior nuchal line; supplied by CN XI.', '', ''],
+    neckext: ['Splenius, semispinalis and longissimus capitis: deep extensors of the head and neck.', 'Split in the avascular midline (ligamentum nuchae) for suboccipital approaches.', ''],
+    subocc: ['Suboccipital muscles: rectus capitis posterior major/minor and the obliques, bounding the suboccipital triangle.', 'The vertebral artery runs in the suboccipital triangle over C1 — a key far-lateral landmark.', ''],
+    prevert: ['Prevertebral muscles: longus colli and capitis, and the scalenes.', 'Retracted in anterior cervical approaches.', ''],
+    tongue: ['Tongue and its extrinsic muscles (genioglossus, hyoglossus); motor supply from CN XII.', 'Tongue deviation points to the side of a CN XII lesion.', ''],
+    pharynx: ['Soft palate and pharyngeal muscles (CN IX/X): the uvula, palatal elevators and constrictors.', 'Palatal deviation and dysphagia follow lower cranial nerve injury in skull-base surgery.', 'Dysphagia'],
+    facial: ['Muscles of facial expression around the mouth, nose and cheek, supplied by CN VII.', 'House–Brackmann grading of facial function is standard after CPA surgery.', 'Facial weakness'],
+    suprahyoid: ['Digastric and stylohyoid: suprahyoid muscles; the posterior digastric belly marks the facial nerve exit at the stylomastoid foramen.', '', '']
+  };
+  var EXTRA_OLD = { muscle: 'temporalis' };
+
+  function info(base, groupSys) {
+    var n = base.toLowerCase(), i0 = 0;
+    if (/arter/.test(n)) for (i0 = 0; i0 < MAP.length; i0++) if (MAP[i0][1] === 'ica') break;
+    for (var i = i0; i < MAP.length; i++) if (MAP[i][0].test(n)) {
+      var k = MAP[i][1];
+      if (NEW[k]) return NEW[k];
+      if (typeof KB_OLD !== 'undefined' && KB_OLD[k]) return KB_OLD[k];
+    }
+    return ['', '', ''];
+  }
+
+  // Approaches. target: {lab:'name', pick:'centroid|posterior|anterior|inferior|lateral|medial', near:'name', off:[x,y,z]}
+  var APPROACHES = [
+    { id: 'kocher', name: 'Kocher point EVD (right)', kind: 'burr', r: 6, 
+      indication: 'Acute hydrocephalus, ICP monitoring, intraventricular haemorrhage.', position: 'Supine, head neutral and 30° up. Entry 1 cm in front of the coronal suture in the mid-pupillary line (about 11 cm behind the nasion, 2.5–3 cm off midline).',
+      steps: ['Mark Kocher point, at least 3 cm lateral to the midline to stay off the SSS.', 'Twist-drill or burr hole, nick the dura.', 'Pass perpendicular to the skull, aiming at the ipsilateral medial canthus (coronal) and the tragus / ear canal (sagittal); with small ventricles aim slightly more medially or use navigation.', 'Stop at CSF return and advance only a little further; keep the tip at or above the foramen of Monro, no deeper than about 7 cm.', 'Tunnel and secure the catheter.'],
+      risk: ['caudate nucleus', 'fornix', 'anterior thalamic', 'septum pellucidum'], pearl: 'Drift lateral and the catheter ends in the caudate; drift medial and it crosses the septum into the other ventricle.' },
+    { id: 'frazier', name: 'Frazier point EVD (right parieto-occipital)', kind: 'burr', r: 6, 
+      indication: 'Posterior ventricular access, shunts, when the frontal route is unavailable.', position: 'Lateral or prone. Entry 6 cm above the inion and 3–4 cm from the midline.',
+      steps: ['Burr hole at Frazier point.', 'Aim toward the ipsilateral medial canthus (some aim at mid-forehead), parallel to the skull base.', 'The catheter crosses the parietal lobe into the atrium and is passed forward along the body so the tip lies in the frontal horn.'],
+      risk: ['choroid', 'pulvinar'], pearl: 'The trigone is wide, but the optic radiation lies in its lateral wall: a homonymous field cut is the classic complication.' },
+    { id: 'transcallosal', name: 'Interhemispheric transcallosal (right)', kind: 'crani', r: 18, 
+      indication: 'Colloid cyst, third-ventricle and lateral-ventricle tumours.', position: 'Supine, head flexed, or lateral with the right side down to let gravity retract the hemisphere.',
+      steps: ['Bicoronal or linear incision; craniotomy two-thirds in front of and one-third behind the coronal suture, crossing to the SSS edge.', 'Open dura based on the sinus, preserving bridging veins.', 'Retract the medial frontal lobe gently; identify the pericallosal arteries.', 'Callosotomy of 2 cm in the body; enter the lateral ventricle, find the foramen of Monro.', 'Widen via transchoroidal or subchoroidal routes if needed.'],
+      risk: ['corpus callosum', 'pericallosal', 'callosomarginal', 'fornix', 'caudate'], pearl: 'Thalamostriate vein and choroid plexus lead to the foramen of Monro. Keep the callosotomy under 2.5 cm to avoid disconnection.' },
+    { id: 'pterional', name: 'Pterional (right frontotemporal)', kind: 'crani', r: 24, 
+      indication: 'Anterior circulation aneurysms, sellar and parasellar tumours, sphenoid-wing meningiomas.', position: 'Supine, head rotated 30° to the left, extended so the malar eminence is highest.',
+      steps: ['Curvilinear incision behind the hairline; interfascial dissection of temporalis.', 'Frontotemporal craniotomy centred on the pterion; drill the sphenoid wing flat.', 'Open the Sylvian fissure from distal to proximal; release CSF from the basal cisterns.', 'Identify the optic nerve, ICA, and its bifurcation into ACA and MCA.'],
+      risk: ['middle cerebral', 'internal carotid', 'optic nerve', 'anterolateral central', 'posterior communicating', 'anterior choroidal'], pearl: 'Opening the Sylvian fissure and draining CSF relaxes the brain far more than any retractor.' },
+    { id: 'retrosigmoid', name: 'Retrosigmoid (left)', kind: 'crani', r: 14, 
+      indication: 'Vestibular schwannoma, CPA meningioma, microvascular decompression.', position: 'Lateral or park-bench, head flexed and rotated; mastoid highest.',
+      steps: ['Retroauricular incision; identify the asterion.', 'Craniotomy at the transverse–sigmoid junction; seal mastoid air cells.', 'Open the dura, release CSF from the cisterna magna to relax the cerebellum.', 'Expose the CPA: CN V above, VII–VIII in the middle, IX–XI below.'],
+      risk: ['anterior inferior cerebellar', 'posterior inferior cerebellar', 'superior cerebellar', 'pons', 'cerebellar'], pearl: 'Drain CSF before retracting. The facial nerve usually runs anterior to a vestibular schwannoma.' },
+    { id: 'suboccipital', name: 'Midline suboccipital (telovelar)', kind: 'crani', r: 18, 
+      indication: 'Fourth-ventricle tumours (medulloblastoma, ependymoma), cerebellar lesions, Chiari decompression.', position: 'Prone or Concorde, neck flexed.',
+      steps: ['Midline incision inion to C2, split the avascular raphe.', 'Suboccipital craniotomy, often with a C1 laminectomy.', 'Y-shaped dural opening; control the occipital sinus.', 'Open the cerebellomedullary fissure and the tela choroidea (telovelar) rather than splitting the vermis.'],
+      risk: ['posterior inferior cerebellar', 'fastigial', 'medulla', 'dentate', 'vertebral artery'], pearl: 'The telovelar route avoids splitting the vermis and lowers the risk of cerebellar mutism.' },
+    { id: 'endonasal', name: 'Endoscopic endonasal transsphenoidal', kind: 'corridor', r: 7, 
+      indication: 'Pituitary adenomas, Rathke cleft cysts, selected craniopharyngiomas and clival lesions.', position: 'Supine, head slightly extended and turned toward the surgeon; neuronavigation.',
+      steps: ['Lateralise the middle turbinates; raise a nasoseptal flap if a large repair is likely.', 'Wide sphenoidotomy; remove intersinus septa.', 'Identify the sellar floor, carotid prominences, optic–carotid recesses and the clival recess.', 'Open the sella; resect the tumour in a systematic order.', 'Multilayer repair if CSF leaks.'],
+      risk: ['internal carotid', 'optic chiasm', 'optic nerve', 'infundibulum'], pearl: 'Midline is safe; the carotid prominences mark the lateral limit. Doppler before opening lateral to them.' },
+    { id: 'stn', name: 'STN deep brain stimulation (left)', kind: 'burr', r: 6, 
+      indication: 'Parkinson disease with motor fluctuations and dyskinesia.', position: 'Supine in a frame or frameless system; awake or asleep with imaging confirmation.',
+      steps: ['Plan on MRI: target about 12 mm lateral, 2–3 mm behind and 4 mm below the mid-commissural point, adjusted to the visible STN.', 'Choose an entry anterior to the coronal suture avoiding sulci, vessels and the ventricle.', 'Microelectrode recording: thalamus, zona incerta, then the high-frequency STN signal.', 'Test stimulation for benefit and side effects; implant the lead.'],
+      risk: ['ventricle', 'caudate', 'thalamus', 'internal capsule'], pearl: 'Capsular side effects (muscle contraction) mean the lead is too lateral; gaze deviation or diplopia mean medial (CN III fascicles).' },
+    { id: 'gpi', name: 'GPi deep brain stimulation (right)', kind: 'burr', r: 6, 
+      indication: 'Dystonia; Parkinson disease when cognition or mood make STN less suitable.', position: 'As for STN DBS.',
+      steps: ['Target the posteroventral GPi: about 20 mm lateral, 2–3 mm in front of and 4–5 mm below the mid-commissural point.', 'The optic tract lies just below the target — test visual phosphenes.', 'The internal capsule lies posteromedial — test for tetanic contraction.'],
+      risk: ['optic tract', 'internal capsule', 'putamen'], pearl: 'Phosphenes mean too deep (optic tract); capsular contraction means too posterior or medial.' },
+    { id: 'vim', name: 'Vim deep brain stimulation (left)', kind: 'burr', r: 6, 
+      indication: 'Essential tremor, tremor-dominant disease.', position: 'As for STN DBS.',
+      steps: ['Target about 14 mm lateral (or 11 mm from the third-ventricle wall), a quarter of the AC–PC distance in front of the PC, at the AC–PC plane.', 'Paraesthesia at low thresholds means too posterior (Vc / VPL).'],
+      risk: ['ventral posterolateral', 'internal capsule', 'lateral ventricle'], pearl: 'Vim is invisible on routine MRI — tractography of the dentatorubrothalamic tract is increasingly used.' },
+    { id: 'sah', name: 'Selective amygdalohippocampectomy (right, transcortical)', kind: 'crani', r: 14, 
+      indication: 'Drug-resistant mesial temporal lobe epilepsy with hippocampal sclerosis.', position: 'Supine, head turned 60°, vertex slightly down.',
+      steps: ['Small temporal craniotomy; corticectomy in the middle temporal gyrus (or via the T2 sulcus).', 'Enter the temporal horn; identify the hippocampus and choroidal fissure.', 'Resect the amygdala, hippocampus and parahippocampal gyrus subpially, staying lateral to the choroidal fissure.'],
+      risk: ['posterior cerebral', 'anterior choroidal', 'optic tract'], pearl: 'Stay above the tentorial edge pia: the PCA, CN III and brainstem lie just medial.' },
+    { id: 'sci', name: 'Supracerebellar infratentorial (pineal)', kind: 'crani', r: 14, 
+      indication: 'Pineal region tumours.', position: 'Sitting or Concorde, neck flexed.',
+      steps: ['Midline suboccipital craniotomy exposing the transverse sinuses and torcula.', 'Divide bridging veins over the superior cerebellum; gravity lets the cerebellum fall away.', 'Open the arachnoid over the quadrigeminal cistern; identify the internal cerebral veins and vein of Galen above the tumour.'],
+      risk: ['superior cerebellar', 'colliculus', 'posterior cerebral', 'thalamus'], pearl: 'The deep venous system usually sits above and around the tumour — work below it.' }
+  ];
+
+  var QUIZ = [
+    ['cortex', 'Gyri & lobes', function (s) { return s.sys === 'cortex'; }],
+    ['deep', 'Deep brain', function (s) { return ['basal', 'thal', 'limbic', 'hypo', 'vent', 'tracts', 'brainstem'].indexOf(s.sys) >= 0; }],
+    ['cereb', 'Cerebellum', function (s) { return s.sys === 'cereb'; }],
+    ['head', 'Skull, vessels & nerves', function (s) { return ['bone', 'artery', 'nerve', 'eye', 'muscle'].indexOf(s.sys) >= 0; }],
+    ['all', 'Everything', function () { return true; }]
+  ];
+
+  return { SYS: SYS, LAYERS: LAYERS, LOBE_TINT: LOBE_TINT, spl: spl, pretty: pretty, info: info, APPROACHES: APPROACHES, QUIZ: QUIZ };
+})();
+</script>
+<script id="src-mesher" type="text/plain">// Surface-nets mesher: turns one labelled structure of the atlas into a smooth mesh.
+// Works in a Web Worker or in Node. No dependencies.
+var Mesher = (function () {
+  // lab: Uint16Array (id | headBit<<15), dims [NX,NY,NZ]
+  function bboxes(lab, NX, NY, NZ, nIds) {
+    var bb = new Int32Array((nIds + 2) * 6), cnt = new Int32Array(nIds + 2);
+    for (var i = 0; i < bb.length; i += 6) { bb[i] = bb[i + 2] = bb[i + 4] = 1e9; bb[i + 1] = bb[i + 3] = bb[i + 5] = -1; }
+    var HEAD = nIds + 1, o = 0;
+    for (var z = 0; z < NZ; z++) for (var y = 0; y < NY; y++) for (var x = 0; x < NX; x++, o++) {
+      var v = lab[o], id = v & 0x7fff;
+      if (id) upd(id, x, y, z);
+      if (v & 0x8000) upd(HEAD, x, y, z);
+    }
+    function upd(id, x, y, z) {
+      var b = id * 6; cnt[id]++;
+      if (x < bb[b]) bb[b] = x; if (x > bb[b + 1]) bb[b + 1] = x;
+      if (y < bb[b + 2]) bb[b + 2] = y; if (y > bb[b + 3]) bb[b + 3] = y;
+      if (z < bb[b + 4]) bb[b + 4] = z; if (z > bb[b + 5]) bb[b + 5] = z;
+    }
+    return { bb: bb, cnt: cnt, HEAD: HEAD };
+  }
+
+  // ids: array of ids to union (or HEAD for the head mask). step: 1 or 2 (downsample for big shells)
+  function build(lab, NX, NY, NZ, ids, box, opt) {
+    opt = opt || {};
+    var head = !!opt.head, step = opt.step || 1;
+    var pad = 3 * step;
+    var x0 = Math.max(box[0] - pad, 0), x1 = Math.min(box[1] + pad, NX - 1);
+    var y0 = Math.max(box[2] - pad, 0), y1 = Math.min(box[3] + pad, NY - 1);
+    var z0 = Math.max(box[4] - pad, 0), z1 = Math.min(box[5] + pad, NZ - 1);
+    var sx = Math.floor((x1 - x0) / step) + 1, sy = Math.floor((y1 - y0) / step) + 1, sz = Math.floor((z1 - z0) / step) + 1;
+    var n = sx * sy * sz, f = new Float32Array(n), t = new Float32Array(n);
+    var want = new Uint8Array(32768);
+    if (!head) for (var q = 0; q < ids.length; q++) want[ids[q]] = 1;
+    var count = 0;
+    for (var k = 0; k < sz; k++) for (var j = 0; j < sy; j++) for (var i = 0; i < sx; i++) {
+      var X = x0 + i * step, Y = y0 + j * step, Z = z0 + k * step;
+      var hit = 0;
+      if (step === 1) {
+        var v = lab[X + NX * (Y + NY * Z)];
+        hit = head ? (v >> 15) : want[v & 0x7fff];
+      } else { // fraction of the step^3 block inside
+        var s = 0, c = 0;
+        for (var dz = 0; dz < step; dz++) for (var dy = 0; dy < step; dy++) for (var dx = 0; dx < step; dx++) {
+          var XX = X + dx, YY = Y + dy, ZZ = Z + dz; if (XX >= NX || YY >= NY || ZZ >= NZ) continue;
+          var w = lab[XX + NX * (YY + NY * ZZ)]; s += head ? (w >> 15) : want[w & 0x7fff]; c++;
+        }
+        hit = c ? s / c : 0;
+      }
+      f[i + sx * (j + sy * k)] = hit; count += hit > 0 ? 1 : 0;
+    }
+    if (!count) return null;
+    // blur
+    var K = count < 400 ? [0.25, 0.5, 0.25] : [0.0625, 0.25, 0.375, 0.25, 0.0625];
+    if (opt.sharp) K = [0.25, 0.5, 0.25];
+    blur(f, t, sx, sy, sz, K);
+    var mx = 0; for (var a = 0; a < n; a++) if (f[a] > mx) mx = f[a];
+    var iso = Math.min(opt.iso || 0.5, mx * 0.55);
+    // surface nets
+    var vidx = new Int32Array(n).fill(-1);
+    var P = [], N = [], I = [];
+    var cx = [0, 1, 0, 1, 0, 1, 0, 1], cy = [0, 0, 1, 1, 0, 0, 1, 1], cz = [0, 0, 0, 0, 1, 1, 1, 1];
+    var E = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
+    var val = new Float32Array(8);
+    var ox = opt.origin[0], oy = opt.origin[1], oz = opt.origin[2];
+    for (k = 0; k < sz - 1; k++) for (j = 0; j < sy - 1; j++) for (i = 0; i < sx - 1; i++) {
+      var mask = 0;
+      for (var c8 = 0; c8 < 8; c8++) { var vv = f[(i + cx[c8]) + sx * ((j + cy[c8]) + sy * (k + cz[c8]))]; val[c8] = vv; if (vv > iso) mask |= 1 << c8; }
+      if (mask === 0 || mask === 255) continue;
+      var px = 0, py = 0, pz = 0, ne = 0;
+      for (var e = 0; e < 12; e++) {
+        var A = E[e][0], B = E[e][1];
+        if (((mask >> A) & 1) === ((mask >> B) & 1)) continue;
+        var tt = (iso - val[A]) / (val[B] - val[A]);
+        px += cx[A] + (cx[B] - cx[A]) * tt; py += cy[A] + (cy[B] - cy[A]) * tt; pz += cz[A] + (cz[B] - cz[A]) * tt; ne++;
+      }
+      px /= ne; py /= ne; pz /= ne;
+      var gi = i + sx * (j + sy * k);
+      vidx[gi] = P.length / 3;
+      var wx = (x0 + (i + px) * step), wy = (y0 + (j + py) * step), wz = (z0 + (k + pz) * step);
+      P.push(ox + wx, oy + wy, oz + wz);
+      // gradient normal (trilinear derivative of the cell)
+      var gx = (val[1] - val[0]) * (1 - py) * (1 - pz) + (val[3] - val[2]) * py * (1 - pz) + (val[5] - val[4]) * (1 - py) * pz + (val[7] - val[6]) * py * pz;
+      var gy = (val[2] - val[0]) * (1 - px) * (1 - pz) + (val[3] - val[1]) * px * (1 - pz) + (val[6] - val[4]) * (1 - px) * pz + (val[7] - val[5]) * px * pz;
+      var gz = (val[4] - val[0]) * (1 - px) * (1 - py) + (val[5] - val[1]) * px * (1 - py) + (val[6] - val[2]) * (1 - px) * py + (val[7] - val[3]) * px * py;
+      var gl = Math.hypot(gx, gy, gz) || 1;
+      N.push(-gx / gl, -gy / gl, -gz / gl);
+    }
+    // faces: for each grid edge with a sign change, connect the 4 cells around it
+    for (k = 1; k < sz - 1; k++) for (j = 1; j < sy - 1; j++) for (i = 1; i < sx - 1; i++) {
+      var g = i + sx * (j + sy * k), inside = f[g] > iso;
+      // +x edge
+      if (i < sx - 1 && (f[g + 1] > iso) !== inside) quad(g, g - sx, g - sx - sx * sy, g - sx * sy, inside);
+      if (j < sy - 1 && (f[g + sx] > iso) !== inside) quad(g, g - sx * sy, g - 1 - sx * sy, g - 1, inside);
+      if (k < sz - 1 && (f[g + sx * sy] > iso) !== inside) quad(g, g - 1, g - 1 - sx, g - sx, inside);
+    }
+    function quad(a, b, c, d, flip) {
+      a = vidx[a]; b = vidx[b]; c = vidx[c]; d = vidx[d];
+      if (a < 0 || b < 0 || c < 0 || d < 0) return;
+      if (flip) I.push(a, b, c, a, c, d); else I.push(a, d, c, a, c, b);
+    }
+    // light Taubin smoothing on the mesh (keeps volume)
+    var pos = new Float32Array(P), nrm = new Float32Array(N), idx = new Uint32Array(I);
+    if (opt.smooth !== 0) taubin(pos, idx, opt.smooth || 2);
+    return { pos: pos, nrm: nrm, idx: idx, count: count };
+  }
+
+  function blur(f, t, sx, sy, sz, K) {
+    var r = (K.length - 1) / 2, i, j, k, q, s, ii;
+    for (k = 0; k < sz; k++) for (j = 0; j < sy; j++) { var b = sx * (j + sy * k); for (i = 0; i < sx; i++) { s = 0; for (q = -r; q <= r; q++) { ii = i + q; if (ii < 0) ii = 0; else if (ii >= sx) ii = sx - 1; s += f[b + ii] * K[q + r]; } t[b + i] = s; } }
+    for (k = 0; k < sz; k++) for (i = 0; i < sx; i++) for (j = 0; j < sy; j++) { s = 0; for (q = -r; q <= r; q++) { ii = j + q; if (ii < 0) ii = 0; else if (ii >= sy) ii = sy - 1; s += t[i + sx * (ii + sy * k)] * K[q + r]; } f[i + sx * (j + sy * k)] = s; }
+    for (j = 0; j < sy; j++) for (i = 0; i < sx; i++) for (k = 0; k < sz; k++) { s = 0; for (q = -r; q <= r; q++) { ii = k + q; if (ii < 0) ii = 0; else if (ii >= sz) ii = sz - 1; s += f[i + sx * (j + sy * ii)] * K[q + r]; } t[i + sx * (j + sy * k)] = s; }
+    f.set(t);
+  }
+
+  function taubin(pos, idx, iters) {
+    var nv = pos.length / 3, sum = new Float32Array(pos.length), deg = new Uint16Array(nv);
+    // edge list from triangles
+    for (var it = 0; it < iters * 2; it++) {
+      var lam = it % 2 ? -0.53 : 0.5;
+      sum.fill(0); deg.fill(0);
+      for (var t = 0; t < idx.length; t += 3) {
+        for (var e = 0; e < 3; e++) {
+          var a = idx[t + e], b = idx[t + (e + 1) % 3];
+          sum[a * 3] += pos[b * 3]; sum[a * 3 + 1] += pos[b * 3 + 1]; sum[a * 3 + 2] += pos[b * 3 + 2]; deg[a]++;
+          sum[b * 3] += pos[a * 3]; sum[b * 3 + 1] += pos[a * 3 + 1]; sum[b * 3 + 2] += pos[a * 3 + 2]; deg[b]++;
+        }
+      }
+      for (var v = 0; v < nv; v++) {
+        var d = deg[v]; if (!d) continue;
+        for (var c = 0; c < 3; c++) { var o = v * 3 + c; pos[o] += lam * (sum[o] / d - pos[o]); }
+      }
+    }
+  }
+
+  return { bboxes: bboxes, build: build };
+})();
+if (typeof module !== 'undefined') module.exports = Mesher;
+</script>
+<script id="src-worker" type="text/plain">// Worker: PNG byte-stream decoding and mesh building. Mesher is concatenated before this file.
+async function decodePNG(buf) {
+  var d = new DataView(buf), p = 8, W = 0, H = 0, bd = 0, ct = 0, parts = [];
+  while (p < buf.byteLength) {
+    var len = d.getUint32(p), t = String.fromCharCode(d.getUint8(p + 4), d.getUint8(p + 5), d.getUint8(p + 6), d.getUint8(p + 7));
+    if (t === 'IHDR') { W = d.getUint32(p + 8); H = d.getUint32(p + 12); bd = d.getUint8(p + 16); ct = d.getUint8(p + 17); }
+    else if (t === 'IDAT') parts.push(new Uint8Array(buf, p + 8, len));
+    else if (t === 'IEND') break;
+    p += 12 + len;
+  }
+  if (bd !== 8 || ct !== 0) throw new Error('Unexpected PNG format');
+  var stream = new Blob(parts).stream().pipeThrough(new DecompressionStream('deflate'));
+  var raw = new Uint8Array(await new Response(stream).arrayBuffer());
+  var out = new Uint8Array(W * H), S = W + 1;
+  for (var y = 0; y < H; y++) {
+    var f = raw[y * S], r = y * S + 1, o = y * W, up = o - W, x;
+    if (f === 0) for (x = 0; x < W; x++) out[o + x] = raw[r + x];
+    else if (f === 1) for (x = 0; x < W; x++) out[o + x] = raw[r + x] + (x ? out[o + x - 1] : 0);
+    else if (f === 2) for (x = 0; x < W; x++) out[o + x] = raw[r + x] + (y ? out[up + x] : 0);
+    else if (f === 3) for (x = 0; x < W; x++) out[o + x] = raw[r + x] + (((x ? out[o + x - 1] : 0) + (y ? out[up + x] : 0)) >> 1);
+    else for (x = 0; x < W; x++) {
+      var a = x ? out[o + x - 1] : 0, b = y ? out[up + x] : 0, c = x && y ? out[up + x - 1] : 0;
+      var pp = a + b - c, pa = Math.abs(pp - a), pb = Math.abs(pp - b), pc = Math.abs(pp - c);
+      out[o + x] = raw[r + x] + (pa <= pb && pa <= pc ? a : pb <= pc ? b : c);
+    }
+  }
+  return out;
+}
+
+function occupancy(lab, NX, NY, NZ) {
+  var n = NX * NY * NZ, f = new Float32Array(n), t = new Float32Array(n), R = 3, w = 1 / (2 * R + 1), x, y, z;
+  for (var i = 0; i < n; i++) f[i] = (lab[i] & 0x7fff) ? 1 : 0;
+  function line(src, dst, base, stride, len) {
+    var s = 0, k;
+    for (k = -R; k <= R; k++) s += src[base + Math.min(Math.max(k, 0), len - 1) * stride];
+    for (k = 0; k < len; k++) {
+      dst[base + k * stride] = s * w;
+      s += src[base + Math.min(k + R + 1, len - 1) * stride] - src[base + Math.max(k - R, 0) * stride];
+    }
+  }
+  for (var pass = 0; pass < 2; pass++) {
+    for (z = 0; z < NZ; z++) for (y = 0; y < NY; y++) line(f, t, NX * (y + NY * z), 1, NX);
+    for (z = 0; z < NZ; z++) for (x = 0; x < NX; x++) line(t, f, x + NX * NY * z, NX, NY);
+    for (y = 0; y < NY; y++) for (x = 0; x < NX; x++) line(f, t, x + NX * y, NX * NY, NZ);
+    f.set(t);
+  }
+  return f;
+}
+
+function sampleOcc(occ, NX, NY, NZ, x, y, z) {
+  if (x < 0) x = 0; if (y < 0) y = 0; if (z < 0) z = 0;
+  if (x > NX - 1.001) x = NX - 1.001; if (y > NY - 1.001) y = NY - 1.001; if (z > NZ - 1.001) z = NZ - 1.001;
+  var i = x | 0, j = y | 0, k = z | 0, fx = x - i, fy = y - j, fz = z - k, o = i + NX * (j + NY * k), sx = 1, sy = NX, sz = NX * NY;
+  var c00 = occ[o] * (1 - fx) + occ[o + sx] * fx, c10 = occ[o + sy] * (1 - fx) + occ[o + sy + sx] * fx;
+  var c01 = occ[o + sz] * (1 - fx) + occ[o + sz + sx] * fx, c11 = occ[o + sz + sy] * (1 - fx) + occ[o + sz + sy + sx] * fx;
+  return (c00 * (1 - fy) + c10 * fy) * (1 - fz) + (c01 * (1 - fy) + c11 * fy) * fz;
+}
+
+self.onmessage = async function (e) {
+  var m = e.data;
+  try {
+    if (m.cmd === 'decode') {
+      var bytes = await decodePNG(m.buf);
+      self.postMessage({ cmd: 'decoded', key: m.key, bytes: bytes.buffer }, [bytes.buffer]);
+      return;
+    }
+    if (m.cmd === 'mesh') {
+      var raw = await decodePNG(m.buf), NX = m.dims[0], NY = m.dims[1], NZ = m.dims[2];
+      var lab = new Uint16Array(raw.buffer, 0, NX * NY * NZ);
+      var copy = new Uint16Array(lab);
+      self.postMessage({ cmd: 'lab', lab: copy.buffer }, [copy.buffer]);
+      var B = Mesher.bboxes(lab, NX, NY, NZ, m.nIds);
+      self.postMessage({ cmd: 'stats', bb: B.bb.buffer.slice(0), cnt: B.cnt.buffer.slice(0), HEAD: B.HEAD });
+      var occ = occupancy(lab, NX, NY, NZ), O = m.origin;
+      for (var q = 0; q < m.plan.length; q++) {
+        var P = m.plan[q], id = P.head ? B.HEAD : P.ids[0];
+        var box = Array.prototype.slice.call(B.bb, id * 6, id * 6 + 6);
+        if (box[1] < 0) continue;
+        var mesh = Mesher.build(lab, NX, NY, NZ, P.ids || [], box, { origin: O, head: P.head, step: P.step || 1 });
+        if (!mesh) continue;
+        var nv = mesh.pos.length / 3, ao = new Uint8Array(nv);
+        for (var v = 0; v < nv; v++) {
+          if (P.head) { ao[v] = 0; continue; }
+          var x = mesh.pos[v * 3] - O[0] + mesh.nrm[v * 3] * 1.6, y = mesh.pos[v * 3 + 1] - O[1] + mesh.nrm[v * 3 + 1] * 1.6, z = mesh.pos[v * 3 + 2] - O[2] + mesh.nrm[v * 3 + 2] * 1.6;
+          ao[v] = Math.round(Math.max(0, Math.min(1, sampleOcc(occ, NX, NY, NZ, x, y, z))) * 255);
+        }
+        self.postMessage({ cmd: 'mesh', key: P.key, pos: mesh.pos.buffer, nrm: mesh.nrm.buffer, ao: ao.buffer, idx: mesh.idx.buffer, done: q + 1, total: m.plan.length },
+          [mesh.pos.buffer, mesh.nrm.buffer, ao.buffer, mesh.idx.buffer]);
+      }
+      self.postMessage({ cmd: 'done' });
+    }
+  } catch (err) { self.postMessage({ cmd: 'error', msg: String(err && err.message || err) }); }
+};
+</script>
+<script id="src-app">{
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const mul = (a, s) => [a[0] * s, a[1] * s, a[2] * s], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const len = a => Math.hypot(a[0], a[1], a[2]), norm = a => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const SYSI = {}; KB.SYS.forEach((s, i) => SYSI[s[0]] = i);
+const MAN = window.__MANIFEST || {};
+let toastT; function toast(m) { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => t.style.display = 'none', 3200); }
+
+// ---------------- state ----------------
+const S = {
+  structs: [], byKey: new Map(), byLab: [], sel: null, hover: null, cross: [0, 0, 0], depth: 3, ghostPeel: true,
+  colour: 'natural', iso: null, ov: new Map(), undo: [], tool: 'select', tab: 'anatomy', open: new Set(), query: '',
+  contrast: 't1', labA: 0.3, slice: 'off', sliceMri: true, appr: null, apprDepth: 0, keyhole: true,
+  quiz: { mode: 'name', pool: 'cortex', cur: null, answered: false, score: 0, n: 0, streak: 0, best: 0 }
+};
+try { const q = JSON.parse(localStorage.getItem('neuroatlas') || '{}'); if (q.best) S.quiz.best = q.best; } catch (e) { }
+const saveQ = () => { try { localStorage.setItem('neuroatlas', JSON.stringify({ best: S.quiz.best })); } catch (e) { } };
+
+// ---------------- loading ----------------
+const lbar = $('#lbar'), lmsg = $('#lmsg');
+const prog = { got: {}, total: MAN.total || 1, meshes: 0, meshTotal: 1 };
+function showProg(msg) {
+  const b = Object.values(prog.got).reduce((a, c) => a + c, 0);
+  const f = 0.75 * Math.min(1, b / prog.total) + 0.25 * (prog.meshes / prog.meshTotal);
+  lbar.style.width = (f * 100).toFixed(1) + '%';
+  if (msg) lmsg.textContent = msg;
+}
+async function fetchBuf(url) {
+  const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status);
+  if (!r.body) { const b = await r.arrayBuffer(); prog.got[url] = b.byteLength; showProg(); return b; }
+  const rd = r.body.getReader(), chunks = []; let n = 0;
+  for (; ;) { const { done, value } = await rd.read(); if (done) break; chunks.push(value); n += value.length; prog.got[url] = n; showProg(`Loading data · ${(Object.values(prog.got).reduce((a, c) => a + c, 0) / 1e6).toFixed(1)} of ${(prog.total / 1e6).toFixed(1)} MB`); }
+  const out = new Uint8Array(n); let o = 0; for (const c of chunks) { out.set(c, o); o += c.length; } return out.buffer;
+}
+const workerSrc = $('#src-mesher').textContent + '\n' + $('#src-worker').textContent;
+const wurl = URL.createObjectURL(new Blob([workerSrc], { type: 'text/javascript' }));
+function newWorker() { return new Worker(wurl); }
+function decodeIn(w, buf, key) {
+  return new Promise((res, rej) => {
+    const h = e => { if (e.data.cmd === 'decoded' && e.data.key === key) { w.removeEventListener('message', h); res(new Uint8Array(e.data.bytes)); } else if (e.data.cmd === 'error') rej(new Error(e.data.msg)); };
+    w.addEventListener('message', h); w.postMessage({ cmd: 'decode', buf, key }, [buf]);
+  });
+}
+
+// ---------------- WebGL ----------------
+const cv = $('#gl');
+const gl = cv.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: false });
+if (!gl) { $('#lmsg').textContent = 'This view needs WebGL2, which this browser does not provide.'; throw new Error('no webgl2'); }
+function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
+function prog_(vs, fs) { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.bindAttribLocation(p, 0, 'aP'); gl.bindAttribLocation(p, 1, 'aN'); gl.bindAttribLocation(p, 2, 'aO'); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name] = gl.getUniformLocation(p, a.name); } return { p, u }; }
+const VS = `#version 300 es
+layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in float aO;
+uniform mat4 uVP; out vec3 vP; out vec3 vN; out float vO;
+void main(){ vP=aP; vN=aN; vO=aO; gl_Position=uVP*vec4(aP,1.0); }`;
+const CUT = `
+uniform vec4 uClip; uniform int uClipOn; uniform vec4 uKey; uniform vec3 uKeyDir; uniform float uKeyLen; uniform int uKeyOn;
+bool cut(vec3 p){
+  if(uClipOn==1 && dot(vec4(p,1.0),uClip)>0.0) return true;
+  if(uKeyOn==1){ vec3 d=p-uKey.xyz; float t=dot(d,uKeyDir); if(t>-80.0 && t<uKeyLen){ float r=length(d-t*uKeyDir); if(r<uKey.w) return true; } }
+  return false; }`;
+const FS = `#version 300 es
+precision highp float;
+in vec3 vP; in vec3 vN; in float vO;
+uniform vec3 uEye, uCol, uL1, uL2; uniform float uAlpha, uSel, uAOk, uSpec, uShin, uEmis;
+${CUT}
+out vec4 o;
+void main(){
+  if(cut(vP)) discard;
+  vec3 N=normalize(vN); vec3 V=normalize(uEye-vP); bool back=!gl_FrontFacing; if(back) N=-N;
+  float occ=vO; float ao=mix(1.0, clamp(1.38-occ*1.15,0.30,1.0), uAOk);
+  float d1=max(dot(N,uL1),0.0), d2=max(dot(N,uL2),0.0);
+  float hemi=0.5+0.5*N.z;
+  vec3 amb=mix(vec3(0.17,0.16,0.18),vec3(0.36,0.37,0.42),hemi);
+  vec3 H=normalize(uL1+V); float sp=pow(max(dot(N,H),0.0),uShin)*uSpec;
+  float fr=pow(1.0-max(dot(N,V),0.0),3.0);
+  vec3 c=uCol*(amb*ao + vec3(1.0,0.96,0.92)*d1*(0.30+0.70*ao)*0.95 + vec3(0.55,0.65,0.85)*d2*0.30) + vec3(sp)*ao + fr*0.10*uCol;
+  if(back) c=uCol*vec3(0.42,0.36,0.36);
+  c=mix(c, vec3(1.0,0.82,0.28), uSel*0.42) + uSel*fr*vec3(1.0,0.75,0.2)*0.6 + uCol*uEmis;
+  float a=uAlpha; if(a<0.99) a=min(1.0,uAlpha*(0.55+0.75*fr));
+  o=vec4(c,a);
+}`;
+const FS_PICK = `#version 300 es
+precision highp float;
+in vec3 vP; in vec3 vN; in float vO; uniform vec3 uId;
+${CUT}
+out vec4 o; void main(){ if(cut(vP)) discard; o=vec4(uId,1.0); }`;
+const FS_XRAY = `#version 300 es
+precision highp float;
+in vec3 vP; in vec3 vN; in float vO; uniform vec3 uEye; uniform vec3 uCol;
+${CUT}
+out vec4 o; void main(){ if(cut(vP)) discard; vec3 N=normalize(vN); vec3 V=normalize(uEye-vP); float fr=pow(1.0-abs(dot(N,V)),1.6); o=vec4(uCol,0.10+0.55*fr); }`;
+const VS_SL = `#version 300 es
+layout(location=0) in vec3 aP; uniform mat4 uVP; out vec3 vP; void main(){ vP=aP; gl_Position=uVP*vec4(aP,1.0); }`;
+const FS_SL = `#version 300 es
+precision highp float; precision highp sampler3D;
+in vec3 vP; uniform sampler3D uT; uniform vec3 uO; uniform vec3 uD; uniform vec2 uWL;
+out vec4 o; void main(){ vec3 t=(vP-uO+0.5)/uD; if(any(lessThan(t,vec3(0.0)))||any(greaterThan(t,vec3(1.0)))) discard;
+ float v=texture(uT,t).r; v=clamp((v-uWL.x)/uWL.y+0.5,0.0,1.0); if(v<0.02) discard; o=vec4(vec3(v),1.0); }`;
+const VS_LN = `#version 300 es
+layout(location=0) in vec3 aP; uniform mat4 uVP; void main(){ gl_Position=uVP*vec4(aP,1.0); }`;
+const FS_LN = `#version 300 es
+precision highp float; uniform vec4 uC; out vec4 o; void main(){ o=uC; }`;
+const P = prog_(VS, FS), PP = prog_(VS, FS_PICK), PX = prog_(VS, FS_XRAY), PS = prog_(VS_SL, FS_SL), PL = prog_(VS_LN, FS_LN);
+gl.enable(gl.DEPTH_TEST);
+
+const G = { cam: { yaw: 0.55, pitch: 0.2, dist: 440, t: [0, -14, -14] }, need: true, vp: null, eye: [0, 0, 0], W: 1, H: 1, pickFB: null, pickTex: null, pickDB: null, pickW: 0, pickH: 0, volTex: null, lineBuf: gl.createBuffer(), quadBuf: gl.createBuffer(), tube: null };
+function perspective(fov, asp, n, f) { const t = 1 / Math.tan(fov / 2), nf = 1 / (n - f); return [t / asp, 0, 0, 0, 0, t, 0, 0, 0, 0, (f + n) * nf, -1, 0, 0, 2 * f * n * nf, 0]; }
+function lookAt(e, c, up) { const z = norm(sub(e, c)), x = norm(cross(up, z)), y = cross(z, x); return [x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot(x, e), -dot(y, e), -dot(z, e), 1]; }
+function mmul(a, b) { const o = new Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + j] * b[i * 4 + k]; o[i * 4 + j] = s; } return o; }
+function camVecs() {
+  const c = G.cam, d = [Math.sin(c.yaw) * Math.cos(c.pitch), Math.cos(c.yaw) * Math.cos(c.pitch), Math.sin(c.pitch)];
+  const eye = add(c.t, mul(d, c.dist)), fwd = mul(d, -1), right = norm(cross(fwd, [0, 0, 1])), up = cross(right, fwd);
+  return { eye, fwd, right, up };
+}
+function resize() {
+  const r = cv.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
+  const W = Math.max(1, Math.round(r.width * dpr)), H = Math.max(1, Math.round(r.height * dpr));
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; G.need = true; }
+  G.W = W; G.H = H;
+}
+function mkMesh(pos, nrm, ao, idx) {
+  const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+  const b = (data, loc, n, type, normd) => { const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, n, type, normd, 0, 0); };
+  b(pos, 0, 3, gl.FLOAT, false); b(nrm, 1, 3, gl.FLOAT, false); b(ao, 2, 1, gl.UNSIGNED_BYTE, true);
+  const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+  gl.bindVertexArray(null);
+  return { vao, n: idx.length, type: idx instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, pos, idx };
+}
+function vertexNormals(pos, idx) {
+  const n = new Float32Array(pos.length);
+  for (let t = 0; t < idx.length; t += 3) {
+    const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3;
+    const ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2], vx = pos[c] - pos[a], vy = pos[c + 1] - pos[a + 1], vz = pos[c + 2] - pos[a + 2];
+    const fx = uy * vz - uz * vy, fy = uz * vx - ux * vz, fz = ux * vy - uy * vx;
+    for (const o of [a, b, c]) { n[o] += fx; n[o + 1] += fy; n[o + 2] += fz; }
+  }
+  for (let i = 0; i < n.length; i += 3) { const l = Math.hypot(n[i], n[i + 1], n[i + 2]) || 1; n[i] /= l; n[i + 1] /= l; n[i + 2] /= l; }
+  return n;
+}
+
+// ---------------- structures ----------------
+function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967295; }
+function addStruct(o) {
+  const sysRow = KB.SYS[SYSI[o.sys]];
+  if (o.layer == null) o.layer = sysRow[2];
+  let base = (o.sys === 'cortex' && o.lobe) ? KB.LOBE_TINT[o.lobe] : sysRow[3];
+  if (/eyeball/i.test(o.name)) base = [238, 234, 226];
+  if (/lens|cornea/i.test(o.name)) base = [205, 225, 235];
+  if (/iris/i.test(o.name)) base = [110, 140, 120];
+  if (o.sys === 'cereb' && /white matter/i.test(o.name)) base = [240, 230, 212];
+  if (o.sys === 'cereb' && /nucle/i.test(o.name)) base = [184, 140, 128];
+  if (/teeth/i.test(o.name)) base = [244, 238, 222];
+  const j = (hash(o.name) - 0.5) * (o.sys === 'cortex' || o.sys === 'cereb' ? 0.16 : 0.08);
+  o.nat = base.map(c => clamp(c / 255 * (1 + j), 0, 1));
+  o.atl = o.rgb ? o.rgb.map(c => c / 255) : o.nat;
+  o.full = o.name + (o.side ? (o.side === 'L' ? ', left' : ', right') : '');
+  o.info = KB.info(o.name, o.sys);
+  if (/\(STN\)/.test(o.name)) o.info = [o.info[0], o.info[1] + ' Caution: in this atlas the STN label sits about 6 mm medial to its usual position.', o.info[2]];
+  o.spec = { cortex: [0.22, 36], cereb: [0.2, 36], brainstem: [0.2, 30], artery: [0.45, 60], nerve: [0.3, 40], bone: [0.10, 14], skin: [0.12, 18], muscle: [0.22, 30], eye: [0.5, 70], vent: [0.4, 50] }[o.sys] || [0.18, 30];
+  o.aok = o.src === 'spl' ? 1 : 0;
+  S.structs.push(o); S.byKey.set(o.key, o);
+  return o;
+}
+
+// ---------------- visibility ----------------
+function mode(s) { // 0 hidden, 1 ghost, 2 solid
+  if (S.iso) return S.iso.has(s.key) ? 2 : (S.ov.get(s.key) === 1 ? 1 : 0);
+  const o = S.ov.get(s.key); if (o != null) return o;
+  if (s.layer >= S.depth) return s.defGhost ? 1 : 2;
+  if (S.ghostPeel && s.layer === S.depth - 1) return 1;
+  return 0;
+}
+function pushUndo() { S.undo.push({ ov: new Map(S.ov), iso: S.iso ? new Set(S.iso) : null, depth: S.depth }); if (S.undo.length > 60) S.undo.shift(); }
+function undo() { const u = S.undo.pop(); if (!u) { toast('Nothing to undo'); return; } S.ov = u.ov; S.iso = u.iso; S.depth = u.depth; $('#depth').value = S.depth; afterVis(); }
+function setOv(keys, m) { pushUndo(); for (const k of keys) S.ov.set(k, m); afterVis(); }
+function isolate(keys) { pushUndo(); S.iso = new Set(keys); afterVis(); toast('Isolated. Use “Show everything” or Ctrl Z to bring the rest back.'); }
+function showAll() { pushUndo(); S.ov.clear(); S.iso = null; afterVis(); }
+function afterVis() { renderTicks(); G.need = true; schedule(); if (S.tab === 'anatomy') renderTree(); }
+
+// ---------------- rendering ----------------
+let raf = 0; function schedule() { if (!raf) raf = requestAnimationFrame(frame); }
+function frame() { raf = 0; resize(); if (G.need) { G.need = false; draw(); } placePin(); placeLandmarks(); }
+function placeLandmarks() {
+  const box = $('#lms'); const a = S.appr;
+  if (!a || !S.showLm || S.tab !== 'approach') { box.innerHTML = ''; return; }
+  const keys = [...(a.show || [])];
+  const en = { p: a.entry, name: 'Entry', cls: 'en' }, tg = { p: a.target, name: 'Target', cls: 'tg' }, items = [];
+  for (const l of keys.map(k => S.LM[k]).filter(Boolean)) {
+    if (len(sub(l.p, a.entry)) < 6) en.name = 'Entry: ' + l.name;
+    else if (len(sub(l.p, a.target)) < 6) tg.name = 'Target: ' + l.name;
+    else if (!items.some(o => len(sub(o.p, l.p)) < 4)) items.push({ p: l.p, name: l.name, cls: '' });
+  }
+  items.push(en, tg);
+  if (S.showAlt && a.alt) items.push({ p: a.alt.tip, name: 'Classic aim at 7 cm', cls: 'alt' });
+  const placed = [];
+  box.innerHTML = items.map(it => ({ it, q: project(it.p) })).filter(o => o.q).sort((a, b) => a.q[1] - b.q[1]).map(({ it, q }) => {
+    const w = 7 * it.name.length + 14; let ly = q[1];
+    for (let k = 0; k < 8 && placed.some(r => Math.abs(r[1] - ly) < 15 && q[0] < r[0] + r[2] && q[0] + w > r[0]); k++) ly += 15;
+    placed.push([q[0], ly, w]);
+    const flip = q[0] + w > box.clientWidth - 4 && q[0] - w > 4;
+    return `<div class="lmk ${it.cls} ${flip ? 'flip' : ''}" style="left:${q[0]}px;top:${q[1]}px"><i></i><span style="transform:translateY(${ly - q[1]}px)">${esc(it.name)}</span></div>`;
+  }).join('');
+}
+function lights(v) {
+  const l1 = norm(add(add(mul(v.right, -0.45), mul(v.up, 0.65)), mul(v.fwd, -0.62)));
+  const l2 = norm(add(add(mul(v.right, 0.8), mul(v.up, -0.2)), mul(v.fwd, -0.4)));
+  return [l1, l2];
+}
+function cutUniforms(u, isOuter) {
+  gl.uniform4fv(u.uClip, G.clip || [0, 0, 0, 0]); gl.uniform1i(u.uClipOn, G.clip ? 1 : 0);
+  const k = G.key;
+  if (k && S.keyhole) {
+    const r = isOuter ? k.r : (k.kind === 'burr' ? 0 : k.r * 0.38);
+    gl.uniform4f(u.uKey, k.p[0], k.p[1], k.p[2], r); gl.uniform3fv(u.uKeyDir, k.d); gl.uniform1f(u.uKeyLen, isOuter ? 90 : k.len); gl.uniform1i(u.uKeyOn, r > 0 ? 1 : 0);
+  } else gl.uniform1i(u.uKeyOn, 0);
+}
+function sliceClip(v) {
+  if (S.slice === 'off') return null;
+  const ax = S.slice === 'ax' ? 2 : S.slice === 'cor' ? 1 : 0, n = [0, 0, 0];
+  const sgn = (v.eye[ax] - S.cross[ax]) >= 0 ? 1 : -1; n[ax] = sgn;
+  return [n[0], n[1], n[2], -sgn * S.cross[ax]];
+}
+function draw() {
+  const v = camVecs(); G.eye = v.eye;
+  const asp = G.W / G.H, proj = perspective(30 * Math.PI / 180, asp, 10, 3000), view = lookAt(v.eye, G.cam.t, [0, 0, 1]);
+  G.vp = mmul(proj, view); G.view = view; G.proj = proj;
+  G.clip = sliceClip(v);
+  gl.viewport(0, 0, G.W, G.H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  const [l1, l2] = lights(v);
+  gl.useProgram(P.p); const u = P.u;
+  gl.uniformMatrix4fv(u.uVP, false, G.vp); gl.uniform3fv(u.uEye, v.eye); gl.uniform3fv(u.uL1, l1); gl.uniform3fv(u.uL2, l2);
+  gl.disable(gl.BLEND); gl.depthMask(true); gl.disable(gl.CULL_FACE);
+  const ghosts = [];
+  for (const s of S.structs) {
+    if (!s.mesh) continue; const m = mode(s); if (!m) continue;
+    if (m === 1) { ghosts.push(s); continue; }
+    drawS(s, u, 1);
+  }
+  // MRI slice
+  if (G.clip && S.sliceMri && G.volTex) drawSlice();
+  // trajectory
+  if (G.tube) drawTube(u, G.tube, [0.25, 0.92, 0.78]);
+  if (G.tube2) drawTube(u, G.tube2, [1.0, 0.66, 0.2]);
+  // ghosts back-to-front
+  if (ghosts.length) {
+    gl.useProgram(P.p);
+    ghosts.sort((a, b) => len(sub(b.c, v.eye)) - len(sub(a.c, v.eye)));
+    gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
+    for (const s of ghosts) drawS(s, u, s.ghostA || (s.sys === 'bone' ? 0.42 : 0.32));
+    gl.disable(gl.CULL_FACE); gl.depthMask(true);
+  }
+  // x-ray of the selection / quiz target
+  const xr = S.quiz.cur && S.tab === 'quiz' && S.quiz.mode === 'name' ? S.quiz.cur : S.sel;
+  if (xr && xr.mesh) {
+    gl.useProgram(PX.p); gl.uniformMatrix4fv(PX.u.uVP, false, G.vp); gl.uniform3fv(PX.u.uEye, v.eye); gl.uniform3f(PX.u.uCol, 1, 0.83, 0.3);
+    cutUniforms(PX.u, xr.layer <= 2);
+    gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE, gl.ZERO, gl.ONE); gl.depthMask(false); gl.depthFunc(gl.GREATER);
+    gl.bindVertexArray(xr.mesh.vao); gl.drawElements(gl.TRIANGLES, xr.mesh.n, xr.mesh.type, 0);
+    gl.depthFunc(gl.LESS); gl.depthMask(true); gl.disable(gl.BLEND);
+  }
+  drawCrossMarker();
+  gl.bindVertexArray(null);
+}
+function drawS(s, u, alpha) {
+  const col = S.colour === 'atlas' ? s.atl : s.nat;
+  gl.uniform3fv(u.uCol, col); gl.uniform1f(u.uAlpha, alpha);
+  const hl = (S.sel === s ? 1 : 0) || (S.tab === 'quiz' && S.quiz.cur === s && S.quiz.mode === 'name' ? 1 : 0);
+  gl.uniform1f(u.uSel, hl ? 1 : (S.hover === s ? 0.35 : 0));
+  gl.uniform1f(u.uAOk, s.aok); gl.uniform1f(u.uSpec, s.spec[0]); gl.uniform1f(u.uShin, s.spec[1]); gl.uniform1f(u.uEmis, 0);
+  cutUniforms(u, s.layer <= 2);
+  gl.bindVertexArray(s.mesh.vao); gl.drawElements(gl.TRIANGLES, s.mesh.n, s.mesh.type, 0);
+}
+function drawSlice() {
+  const ax = S.slice === 'ax' ? 2 : S.slice === 'cor' ? 1 : 0, c = S.cross[ax], O = S.O, D = S.dims;
+  const lo = [O[0] - 0.5, O[1] - 0.5, O[2] - 0.5], hi = [O[0] + D[0] - 0.5, O[1] + D[1] - 0.5, O[2] + D[2] - 0.5];
+  const q = []; const corners = [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]];
+  const a1 = (ax + 1) % 3, a2 = (ax + 2) % 3;
+  for (const [i, j] of corners) { const p = [0, 0, 0]; p[ax] = c; p[a1] = i ? hi[a1] : lo[a1]; p[a2] = j ? hi[a2] : lo[a2]; q.push(...p); }
+  gl.useProgram(PS.p); gl.uniformMatrix4fv(PS.u.uVP, false, G.vp);
+  gl.uniform3fv(PS.u.uO, O); gl.uniform3fv(PS.u.uD, D); gl.uniform2f(PS.u.uWL, MV.wl[0] / 255, MV.wl[1] / 255);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_3D, G.volTex); gl.uniform1i(PS.u.uT, 0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, G.quadBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(q), gl.DYNAMIC_DRAW);
+  gl.bindVertexArray(null); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+  gl.disableVertexAttribArray(1); gl.disableVertexAttribArray(2); gl.vertexAttrib3f(1, 0, 0, 1); gl.vertexAttrib1f(2, 0);
+  gl.drawArrays(gl.TRIANGLES, 0, 6);
+}
+function drawCrossMarker() {
+  const c = S.cross, L = 7, pts = [c[0] - L, c[1], c[2], c[0] + L, c[1], c[2], c[0], c[1] - L, c[2], c[0], c[1] + L, c[2], c[0], c[1], c[2] - L, c[0], c[1], c[2] + L];
+  gl.useProgram(PL.p); gl.uniformMatrix4fv(PL.u.uVP, false, G.vp);
+  gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, G.lineBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pts), gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+  gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  const cols = [[0.37, 0.70, 1, 0.95], [0.37, 0.70, 1, 0.95], [1, 0.42, 0.33, 0.95]];
+  gl.uniform4fv(PL.u.uC, [0.95, 0.76, 0.31, 0.95]); gl.drawArrays(gl.LINES, 0, 2);
+  gl.uniform4fv(PL.u.uC, cols[0]); gl.drawArrays(gl.LINES, 2, 2);
+  gl.uniform4fv(PL.u.uC, cols[2]); gl.drawArrays(gl.LINES, 4, 2);
+  gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+}
+function buildTube(a, b, r) {
+  const d = norm(sub(b, a)), t1 = norm(cross(d, Math.abs(d[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0])), t2 = cross(d, t1), N = 14, pos = [], nrm = [], idx = [];
+  for (let k = 0; k < 2; k++) for (let i = 0; i < N; i++) { const an = i / N * Math.PI * 2, n = add(mul(t1, Math.cos(an)), mul(t2, Math.sin(an))); const p = add(k ? b : a, mul(n, r)); pos.push(...p); nrm.push(...n); }
+  for (let i = 0; i < N; i++) { const j = (i + 1) % N; idx.push(i, j, N + i, j, N + j, N + i); }
+  // tip sphere
+  const base = pos.length / 3, R = r * 2.2, ST = 10;
+  for (let y = 0; y <= ST; y++) for (let x = 0; x <= ST; x++) { const th = y / ST * Math.PI, ph = x / ST * Math.PI * 2, n = [Math.sin(th) * Math.cos(ph), Math.sin(th) * Math.sin(ph), Math.cos(th)]; pos.push(...add(b, mul(n, R))); nrm.push(...n); }
+  for (let y = 0; y < ST; y++) for (let x = 0; x < ST; x++) { const i = base + y * (ST + 1) + x; idx.push(i, i + ST + 1, i + 1, i + 1, i + ST + 1, i + ST + 2); }
+  const P = new Float32Array(pos), Nn = new Float32Array(nrm), A = new Uint8Array(P.length / 3), I = new Uint16Array(idx);
+  return mkMesh(P, Nn, A, I);
+}
+function drawTube(u, T, col) {
+  gl.useProgram(P.p); gl.uniform3fv(u.uCol, col); gl.uniform1f(u.uAlpha, 1); gl.uniform1f(u.uSel, 0); gl.uniform1f(u.uAOk, 0); gl.uniform1f(u.uSpec, 0.5); gl.uniform1f(u.uShin, 40); gl.uniform1f(u.uEmis, 0.35);
+  gl.uniform1i(u.uClipOn, 0); gl.uniform1i(u.uKeyOn, 0);
+  gl.bindVertexArray(T.vao); gl.drawElements(gl.TRIANGLES, T.n, T.type, 0);
+  // see-through pass
+  gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE, gl.ZERO, gl.ONE); gl.depthFunc(gl.GREATER); gl.depthMask(false);
+  gl.uniform1f(u.uAlpha, 0.5); gl.drawElements(gl.TRIANGLES, T.n, T.type, 0);
+  gl.depthFunc(gl.LESS); gl.depthMask(true); gl.disable(gl.BLEND);
+}
+
+// ---------------- picking ----------------
+function ensurePick() {
+  const W = Math.max(1, G.W >> 1), H = Math.max(1, G.H >> 1);
+  if (G.pickFB && G.pickW === W && G.pickH === H) return;
+  if (!G.pickFB) { G.pickFB = gl.createFramebuffer(); G.pickTex = gl.createTexture(); G.pickDB = gl.createRenderbuffer(); }
+  gl.bindTexture(gl.TEXTURE_2D, G.pickTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.bindRenderbuffer(gl.RENDERBUFFER, G.pickDB); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, W, H);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, G.pickFB); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, G.pickTex, 0);
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, G.pickDB); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  G.pickW = W; G.pickH = H;
+}
+function pick(px, py) { // css px
+  if (!G.vp) return null;
+  ensurePick(); const r = cv.getBoundingClientRect();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, G.pickFB); gl.viewport(0, 0, G.pickW, G.pickH);
+  gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
+  gl.useProgram(PP.p); gl.uniformMatrix4fv(PP.u.uVP, false, G.vp);
+  const list = S.structs.filter(s => s.mesh && mode(s) === 2);
+  const any = list.length ? list : S.structs.filter(s => s.mesh && mode(s) === 1);
+  any.forEach((s, i) => { const id = i + 1; gl.uniform3f(PP.u.uId, (id & 255) / 255, ((id >> 8) & 255) / 255, ((id >> 16) & 255) / 255); cutUniforms(PP.u, s.layer <= 2); gl.bindVertexArray(s.mesh.vao); gl.drawElements(gl.TRIANGLES, s.mesh.n, s.mesh.type, 0); });
+  const x = Math.floor(px / r.width * G.pickW), y = Math.floor((1 - py / r.height) * G.pickH), out = new Uint8Array(4);
+  gl.readPixels(clamp(x, 0, G.pickW - 1), clamp(y, 0, G.pickH - 1), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, out);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindVertexArray(null);
+  gl.viewport(0, 0, G.W, G.H);
+  const id = out[0] + (out[1] << 8) + (out[2] << 16);
+  return id ? any[id - 1] : null;
+}
+function rayAt(px, py) {
+  const r = cv.getBoundingClientRect(), v = camVecs(), tn = Math.tan(15 * Math.PI / 180), asp = r.width / r.height;
+  const u = (px / r.width) * 2 - 1, w = 1 - (py / r.height) * 2;
+  return { o: v.eye, d: norm(add(v.fwd, add(mul(v.right, u * asp * tn), mul(v.up, w * tn)))) };
+}
+function hitMesh(s, ray) {
+  const p = s.mesh.pos, I = s.mesh.idx; let best = Infinity;
+  const [ox, oy, oz] = ray.o, [dx, dy, dz] = ray.d;
+  for (let t = 0; t < I.length; t += 3) {
+    const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3;
+    const e1x = p[b] - p[a], e1y = p[b + 1] - p[a + 1], e1z = p[b + 2] - p[a + 2], e2x = p[c] - p[a], e2y = p[c + 1] - p[a + 1], e2z = p[c + 2] - p[a + 2];
+    const hx = dy * e2z - dz * e2y, hy = dz * e2x - dx * e2z, hz = dx * e2y - dy * e2x, det = e1x * hx + e1y * hy + e1z * hz;
+    if (Math.abs(det) < 1e-9) continue; const f = 1 / det, sx = ox - p[a], sy = oy - p[a + 1], sz = oz - p[a + 2];
+    const uu = f * (sx * hx + sy * hy + sz * hz); if (uu < 0 || uu > 1) continue;
+    const qx = sy * e1z - sz * e1y, qy = sz * e1x - sx * e1z, qz = sx * e1y - sy * e1x, vv = f * (dx * qx + dy * qy + dz * qz); if (vv < 0 || uu + vv > 1) continue;
+    const tt = f * (e2x * qx + e2y * qy + e2z * qz); if (tt > 1 && tt < best) {
+      const hp = [ox + dx * tt, oy + dy * tt, oz + dz * tt];
+      if (G.clip && hp[0] * G.clip[0] + hp[1] * G.clip[1] + hp[2] * G.clip[2] + G.clip[3] > 0) continue;
+      best = tt;
+    }
+  }
+  return best < Infinity ? add(ray.o, mul(ray.d, best)) : null;
+}
+function anchorOf(s) {
+  if (s.anchor) return s.anchor;
+  const v = camVecs(), p = s.mesh ? s.mesh.pos : null; if (!p) return s.c;
+  let best = -Infinity, bi = 0; const c = s.c;
+  for (let i = 0; i < p.length; i += 9) { const q = [p[i] - c[0], p[i + 1] - c[1], p[i + 2] - c[2]]; const sc = -dot(q, v.fwd) - 0.6 * len(sub(q, mul(v.fwd, dot(q, v.fwd)))); if (sc > best) { best = sc; bi = i; } }
+  return [p[bi], p[bi + 1], p[bi + 2]];
+}
+function project(p) {
+  const m = G.vp; if (!m) return null; const x = m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], y = m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13], w = m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15];
+  if (w <= 0) return null; const r = cv.getBoundingClientRect(); return [(x / w * 0.5 + 0.5) * r.width, (1 - (y / w * 0.5 + 0.5)) * r.height];
+}
+function placePin() {
+  const pin = $('#pin'), s = S.tab === 'quiz' ? null : S.sel;
+  if (!s || !s.mesh || !mode(s)) { pin.style.display = 'none'; return; }
+  const q = project(anchorOf(s)); if (!q) { pin.style.display = 'none'; return; }
+  pin.style.display = 'block';
+  const dot_ = pin.querySelector('.dot'), lbl = pin.querySelector('.lbl'), ln = $('#pinline');
+  dot_.style.left = q[0] + 'px'; dot_.style.top = q[1] + 'px';
+  lbl.textContent = s.full; const lx = q[0] + 40, ly = q[1] - 46;
+  lbl.style.left = (lx - 14) + 'px'; lbl.style.top = (ly + 30) + 'px';
+  ln.setAttribute('x1', q[0]); ln.setAttribute('y1', q[1]); ln.setAttribute('x2', lx); ln.setAttribute('y2', ly + 6);
+}
+
+// ---------------- 3D interaction ----------------
+{
+  const pts = new Map(); let drag = null, lastTap = 0, hoverT = 0;
+  cv.addEventListener('contextmenu', e => e.preventDefault());
+  cv.addEventListener('pointerdown', e => {
+    cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
+    drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, yaw: G.cam.yaw, pitch: G.cam.pitch, t: G.cam.t.slice(), dist: G.cam.dist, pan: e.shiftKey || e.button === 2 || e.button === 1, moved: 0, pinch: null };
+    if (pts.size === 2) { const [a, b] = [...pts.values()]; drag.pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), dist: G.cam.dist, mx: (a[0] + b[0]) / 2, my: (a[1] + b[1]) / 2, t: G.cam.t.slice() }; }
+  });
+  cv.addEventListener('pointermove', e => {
+    if (pts.has(e.pointerId)) pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (!drag) { const now = performance.now(); if (now - hoverT > 70 && e.pointerType === 'mouse') { hoverT = now; const r = cv.getBoundingClientRect(); const s = pick(e.clientX - r.left, e.clientY - r.top); if (s !== S.hover) { S.hover = s; G.need = true; schedule(); } const tip = $('#tip'); if (s) { tip.style.display = 'block'; tip.textContent = s.full; tip.style.left = (e.clientX - r.left + 14) + 'px'; tip.style.top = (e.clientY - r.top + 12) + 'px'; } else tip.style.display = 'none'; } return; }
+    $('#tip').style.display = 'none';
+    if (drag.pinch && pts.size === 2) { const [a, b] = [...pts.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); G.cam.dist = clamp(drag.pinch.dist * drag.pinch.d / Math.max(d, 1), 60, 1200); const v = camVecs(), k = G.cam.dist / 700; G.cam.t = add(drag.pinch.t, add(mul(v.right, -((a[0] + b[0]) / 2 - drag.pinch.mx) * k), mul(v.up, ((a[1] + b[1]) / 2 - drag.pinch.my) * k))); drag.moved = 99; G.need = true; schedule(); return; }
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.moved = Math.max(drag.moved, Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy));
+    if (drag.pan) { const v = camVecs(), k = G.cam.dist / 700; G.cam.t = add(drag.t, add(mul(v.right, -dx * k), mul(v.up, dy * k))); }
+    else { G.cam.yaw = drag.yaw - dx * 0.008; G.cam.pitch = clamp(drag.pitch + dy * 0.008, -1.55, 1.55); }
+    G.need = true; schedule();
+  });
+  const end = e => {
+    pts.delete(e.pointerId);
+    if (drag && drag.moved < 5 && !drag.pinch && e.type === 'pointerup' && e.button === 0) {
+      const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, s = pick(x, y), now = performance.now();
+      if (s && now - lastTap < 320) focusOn(s); else clickStruct(s, x, y);
+      lastTap = now;
+    }
+    if (!pts.size) drag = null;
+  };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+  cv.addEventListener('pointerleave', () => { if (S.hover) { S.hover = null; G.need = true; schedule(); } $('#tip').style.display = 'none'; });
+  cv.addEventListener('wheel', e => { e.preventDefault(); G.cam.dist = clamp(G.cam.dist * Math.exp(e.deltaY * 0.0012), 60, 1200); G.need = true; schedule(); }, { passive: false });
+}
+function clickStruct(s, x, y) {
+  if (S.tab === 'quiz' && S.quiz.mode === 'find') { if (s) quizAnswer(s); return; }
+  if (!s) { if (S.tool === 'select') select(null); return; }
+  if (S.tool === 'hide') { setOv([s.key], 0); toast(`${s.full} hidden`); return; }
+  if (S.tool === 'fade') { setOv([s.key], 1); return; }
+  if (S.tool === 'isolate') { isolate([s.key]); select(s); return; }
+  const hp = hitMesh(s, rayAt(x, y));
+  s.anchor = hp;
+  select(s, hp ? add(hp, mul(rayAt(x, y).d, 0.8)) : null);
+}
+function select(s, crossPt) {
+  if (S.sel && S.sel !== s) S.sel.anchor = null;
+  S.sel = s;
+  if (s) { const p = crossPt || s.c; if (p) setCross(p, true); }
+  G.need = true; schedule(); if (S.tab === 'anatomy') renderSide(); else renderTree();
+  if (s && S.tab === 'anatomy') $('#side').scrollTop = 0;
+}
+function focusOn(s, keepDist) {
+  const b = s.bb, c = s.c, size = Math.max(b[3] - b[0], b[4] - b[1], b[5] - b[2]);
+  animCam({ t: c, dist: keepDist ? G.cam.dist : clamp(size * 3.2 + 60, 90, 700) });
+}
+function aimAt(s) {
+  const b = s.bb, size = Math.max(b[3] - b[0], b[4] - b[1], b[5] - b[2]); let d = sub(s.c, [0, -18, 6]); if (len(d) < 8) d = [0.6, 0.8, 0.2]; d = norm(d);
+  animCam({ t: s.c, yaw: Math.atan2(d[0], d[1]), pitch: clamp(Math.asin(clamp(d[2], -1, 1)), -1.2, 1.2), dist: clamp(size * 3 + 170, 180, 600) });
+}
+let camAnim = 0;
+function animCam(to) {
+  const from = { yaw: G.cam.yaw, pitch: G.cam.pitch, dist: G.cam.dist, t: G.cam.t.slice() }, t0 = performance.now(), D = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 450;
+  if (to.yaw != null) { let dy = to.yaw - from.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); to.yaw = from.yaw + dy; }
+  cancelAnimationFrame(camAnim);
+  const step = () => { const k = Math.min(1, (performance.now() - t0) / D), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+    for (const f of ['yaw', 'pitch', 'dist']) if (to[f] != null) G.cam[f] = from[f] + (to[f] - from[f]) * e;
+    if (to.t) G.cam.t = add(from.t, mul(sub(to.t, from.t), e));
+    G.need = true; schedule(); if (k < 1) camAnim = requestAnimationFrame(step); };
+  step();
+}
+const VIEWS = { A: [0, 0.05], P: [Math.PI, 0.05], L: [-Math.PI / 2, 0.05], R: [Math.PI / 2, 0.05], S: [0, 1.5], I: [0, -1.5] };
+$$('#views button').forEach(b => b.addEventListener('click', () => { const v = b.dataset.v; if (v === 'reset') animCam({ yaw: 0.55, pitch: 0.2, dist: 440, t: [0, -14, -14] }); else animCam({ yaw: VIEWS[v][0], pitch: VIEWS[v][1] }); }));
+$('#colmode').addEventListener('change', e => { S.colour = e.target.value; G.need = true; schedule(); });
+$$('#tools button[data-m]').forEach(b => b.addEventListener('click', () => { S.tool = b.dataset.m; $$('#tools button[data-m]').forEach(x => x.classList.toggle('on', x === b)); }));
+$('#undoBtn').addEventListener('click', undo); $('#allBtn').addEventListener('click', showAll);
+$('#depth').addEventListener('input', e => { S.depth = +e.target.value; S.ov.clear(); S.iso = null; afterVis(); });
+$('#depth').addEventListener('pointerdown', () => pushUndo());
+$('#ghostPeel').addEventListener('change', e => { S.ghostPeel = e.target.checked; afterVis(); });
+function renderTicks() { $('#layerticks').innerHTML = KB.LAYERS.map((n, i) => `<span class="${i === S.depth ? 'on' : ''}">${n}</span>`).join(''); }
+$$('#sliceSeg button').forEach(b => b.addEventListener('click', () => { S.slice = b.dataset.s; $$('#sliceSeg button').forEach(x => x.classList.toggle('on', x === b)); G.need = true; schedule(); }));
+$('#sliceMri').addEventListener('change', e => { S.sliceMri = e.target.checked; G.need = true; schedule(); });
+addEventListener('resize', () => { G.need = true; schedule(); MV.views.forEach(v => v.dirty = true); scheduleMV(); });
+addEventListener('keydown', e => {
+  if (e.target.matches('input,select,textarea')) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return; }
+  const s = S.sel;
+  if (e.key === 'Escape') select(null);
+  else if (s && e.key.toLowerCase() === 'h') setOv([s.key], 0);
+  else if (s && e.key.toLowerCase() === 'f') setOv([s.key], 1);
+  else if (s && e.key.toLowerCase() === 'i') isolate([s.key]);
+  else if (/^[1-6]$/.test(e.key)) { pushUndo(); S.depth = +e.key - 1; $('#depth').value = S.depth; S.ov.clear(); S.iso = null; afterVis(); }
+});
+
+// ---------------- MRI views ----------------
+const MV = { views: [], wl: [128, 255], raf: 0 };
+function setCross(p, fromSel) {
+  S.cross = [clamp(p[0], S.O[0], S.O[0] + S.dims[0] - 1), clamp(p[1], S.O[1], S.O[1] + S.dims[1] - 1), clamp(p[2], S.O[2], S.O[2] + S.dims[2] - 1)];
+  MV.views.forEach(v => v.dirty = true); scheduleMV(); G.need = true; schedule();
+}
+function tisAt(p) {
+  if (!S.tis) return 0;
+  const i = Math.round(p[0] - S.O[0]), j = Math.round(p[1] - S.O[1]), k = Math.round(p[2] - S.O[2]);
+  if (i < 0 || j < 0 || k < 0 || i >= S.dims[0] || j >= S.dims[1] || k >= S.dims[2]) return 0;
+  return S.tis[i + S.dims[0] * (j + S.dims[1] * k)];
+}
+function tissueName(t) { return t && S.plan ? S.plan.tissue[t] : ''; }
+function structAt(p) { const id = labAt(p) & 0x7fff; if (id) return S.byLab[id]; const t = tisAt(p); return t >= 5 ? S.byKey.get('bp:' + tissueName(t)) || null : null; }
+function nameAt(p) { const id = labAt(p) & 0x7fff; if (id) return S.byLab[id].full; const t = tisAt(p); if (t) return tissueName(t); return labAt(p) & 0x8000 ? 'Unlabelled tissue' : 'Outside the head'; }
+function labAt(p) {
+  const i = Math.round(p[0] - S.O[0]), j = Math.round(p[1] - S.O[1]), k = Math.round(p[2] - S.O[2]);
+  if (i < 0 || j < 0 || k < 0 || i >= S.dims[0] || j >= S.dims[1] || k >= S.dims[2]) return 0;
+  return S.lab[i + S.dims[0] * (j + S.dims[1] * k)];
+}
+function initMV() {
+  for (const el of $$('.mv')) {
+    const v = { el, plane: el.dataset.p, cv: el.querySelector('canvas'), hd: el.querySelector('.hd'), zoom: 1, pan: [0, 0, 0], dirty: true };
+    v.ctx = v.cv.getContext('2d'); MV.views.push(v);
+    el.querySelectorAll('.ctl button').forEach(b => b.addEventListener('click', () => { const z = b.dataset.z; if (z === 'max') { el.classList.toggle('max'); MV.views.forEach(x => x.dirty = true); } else v.zoom = clamp(v.zoom * (z === '+' ? 1.25 : 0.8), 0.6, 8); v.dirty = true; scheduleMV(); }));
+    mvEvents(v);
+  }
+}
+function mvBasis(v) { // returns fn(px,py)->world and inverse
+  const r = v.cv.getBoundingClientRect(), W = r.width, H = r.height, D = S.dims, O = S.O;
+  const span = v.plane === 'ax' ? Math.max(D[0], D[1]) : v.plane === 'cor' ? Math.max(D[0], D[2]) : Math.max(D[1], D[2]);
+  const mmpp = span / Math.min(W, H) / v.zoom * 1.02;
+  const cen = [O[0] + D[0] / 2 + v.pan[0], O[1] + D[1] / 2 + v.pan[1], O[2] + D[2] / 2 + v.pan[2]];
+  const c = S.cross;
+  const f = (px, py) => {
+    const a = (px - W / 2) * mmpp, b = (py - H / 2) * mmpp;
+    if (v.plane === 'ax') return [cen[0] - a, cen[1] - b, c[2]];
+    if (v.plane === 'cor') return [cen[0] - a, c[1], cen[2] - b];
+    return [c[0], cen[1] - a, cen[2] - b];
+  };
+  const inv = p => {
+    if (v.plane === 'ax') return [W / 2 + (cen[0] - p[0]) / mmpp, H / 2 + (cen[1] - p[1]) / mmpp];
+    if (v.plane === 'cor') return [W / 2 + (cen[0] - p[0]) / mmpp, H / 2 + (cen[2] - p[2]) / mmpp];
+    return [W / 2 + (cen[1] - p[1]) / mmpp, H / 2 + (cen[2] - p[2]) / mmpp];
+  };
+  return { f, inv, W, H, mmpp };
+}
+function scheduleMV() { if (!MV.raf) MV.raf = requestAnimationFrame(() => { MV.raf = 0; for (const v of MV.views) if (v.dirty) renderMV(v); }); }
+function renderMV(v) {
+  v.dirty = false; if (!S.t1 || $('#dock').classList.contains('off')) return;
+  const dpr = Math.min(devicePixelRatio || 1, 2), r = v.cv.getBoundingClientRect();
+  const W = Math.max(1, Math.round(r.width * dpr)), H = Math.max(1, Math.round(r.height * dpr));
+  if (v.cv.width !== W || v.cv.height !== H) { v.cv.width = W; v.cv.height = H; }
+  const B = mvBasis(v), img = v.ctx.createImageData(W, H), d = img.data, vol = S.contrast === 't2' ? S.t2 : S.t1, D = S.dims, O = S.O, NX = D[0], NXY = D[0] * D[1];
+  const lab = S.lab, la = S.labA, selId = S.sel && S.sel.lab ? S.sel.lab : -1, cols = S.labCol;
+  const wl0 = MV.wl[0], ww = MV.wl[1];
+  const ids = new Int32Array(W * H);
+  const p0 = B.f(0, 0), p1 = B.f(1, 0), p2 = B.f(0, 1), step = 1 / dpr;
+  const sx = sub(p1, p0), sy = sub(p2, p0);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const wx = p0[0] + (sx[0] * x + sy[0] * y) * step, wy = p0[1] + (sx[1] * x + sy[1] * y) * step, wz = p0[2] + (sx[2] * x + sy[2] * y) * step;
+    const fx = wx - O[0], fy = wy - O[1], fz = wz - O[2], o4 = (x + y * W) * 4;
+    if (fx < 0 || fy < 0 || fz < 0 || fx > D[0] - 1 || fy > D[1] - 1 || fz > D[2] - 1) { d[o4 + 3] = 255; ids[x + y * W] = -1; continue; }
+    // bilinear in-plane, nearest across
+    let val;
+    const i0 = Math.floor(fx), j0 = Math.floor(fy), k0 = Math.floor(fz);
+    if (v.plane === 'ax') { const k = Math.round(fz), tx = fx - i0, ty = fy - j0, o = Math.min(i0, NX - 2) + NX * Math.min(j0, D[1] - 2) + NXY * k; val = (vol[o] * (1 - tx) + vol[o + 1] * tx) * (1 - ty) + (vol[o + NX] * (1 - tx) + vol[o + NX + 1] * tx) * ty; }
+    else if (v.plane === 'cor') { const j = Math.round(fy), tx = fx - i0, tz = fz - k0, o = Math.min(i0, NX - 2) + NX * j + NXY * Math.min(k0, D[2] - 2); val = (vol[o] * (1 - tx) + vol[o + 1] * tx) * (1 - tz) + (vol[o + NXY] * (1 - tx) + vol[o + NXY + 1] * tx) * tz; }
+    else { const i = Math.round(fx), ty = fy - j0, tz = fz - k0, o = i + NX * Math.min(j0, D[1] - 2) + NXY * Math.min(k0, D[2] - 2); val = (vol[o] * (1 - ty) + vol[o + NX] * ty) * (1 - tz) + (vol[o + NXY] * (1 - ty) + vol[o + NXY + NX] * ty) * tz; }
+    let g = (val - wl0) / ww + 0.5; g = g < 0 ? 0 : g > 1 ? 255 : g * 255;
+    const li = lab[Math.round(fx) + NX * Math.round(fy) + NXY * Math.round(fz)] & 0x7fff; ids[x + y * W] = li;
+    let R = g, Gc = g, Bc = g;
+    if (li && la > 0) { const c = cols[li]; R = R * (1 - la) + c[0] * la; Gc = Gc * (1 - la) + c[1] * la; Bc = Bc * (1 - la) + c[2] * la; }
+    if (li === selId) { R = R * 0.55 + 255 * 0.45; Gc = Gc * 0.55 + 211 * 0.45; Bc = Bc * 0.55 + 77 * 0.45; }
+    d[o4] = R; d[o4 + 1] = Gc; d[o4 + 2] = Bc; d[o4 + 3] = 255;
+  }
+  if (selId > 0) for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = x + y * W; if (ids[i] === selId && (ids[i - 1] !== selId || ids[i + 1] !== selId || ids[i - W] !== selId || ids[i + W] !== selId)) { const o = i * 4; d[o] = 255; d[o + 1] = 211; d[o + 2] = 77; } }
+  v.ctx.putImageData(img, 0, 0);
+  // crosshair
+  const c = B.inv(S.cross).map(q => q * dpr), ctx = v.ctx;
+  ctx.lineWidth = Math.max(1, dpr * 0.8);
+  const colH = v.plane === 'ax' ? '#5fb3ff' : '#ff6a55', colV = v.plane === 'sag' ? '#5fb3ff' : '#f2c14e';
+  ctx.globalAlpha = 0.85; ctx.strokeStyle = colV; ctx.beginPath(); ctx.moveTo(c[0], 0); ctx.lineTo(c[0], c[1] - 8 * dpr); ctx.moveTo(c[0], c[1] + 8 * dpr); ctx.lineTo(c[0], H); ctx.stroke();
+  ctx.strokeStyle = colH; ctx.beginPath(); ctx.moveTo(0, c[1]); ctx.lineTo(c[0] - 8 * dpr, c[1]); ctx.moveTo(c[0] + 8 * dpr, c[1]); ctx.lineTo(W, c[1]); ctx.stroke(); ctx.globalAlpha = 1;
+  // trajectory
+  if (S.appr && S.appr.entry) {
+    const a = B.inv(S.appr.entry).map(q => q * dpr), b = B.inv(S.appr.target).map(q => q * dpr);
+    ctx.strokeStyle = 'rgba(64,235,200,.9)'; ctx.setLineDash([6 * dpr, 4 * dpr]); ctx.lineWidth = 1.6 * dpr; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = '#40ebc8'; ctx.beginPath(); ctx.arc(b[0], b[1], 3.5 * dpr, 0, 7); ctx.fill();
+    if (S.showAlt && S.appr.alt) { const c2 = B.inv(S.appr.alt.tip).map(q => q * dpr); ctx.strokeStyle = 'rgba(255,170,50,.95)'; ctx.setLineDash([3 * dpr, 3 * dpr]); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(c2[0], c2[1]); ctx.stroke(); ctx.setLineDash([]); }
+  }
+  // orientation letters
+  ctx.fillStyle = 'rgba(220,228,238,.75)'; ctx.font = `${12 * dpr}px Figtree, sans-serif`; ctx.textAlign = 'center';
+  const L = v.plane === 'ax' ? ['A', 'P', 'R', 'L'] : v.plane === 'cor' ? ['S', 'I', 'R', 'L'] : ['S', 'I', 'A', 'P'];
+  ctx.fillText(L[0], W / 2, 34 * dpr); ctx.fillText(L[1], W / 2, H - 10 * dpr); ctx.textAlign = 'left'; ctx.fillText(L[2], 6 * dpr, H / 2); ctx.textAlign = 'right'; ctx.fillText(L[3], W - 6 * dpr, H / 2);
+  const nm = { ax: 'Axial', cor: 'Coronal', sag: 'Sagittal' }[v.plane], val = { ax: 'z', cor: 'y', sag: 'x' }[v.plane], ci = { ax: 2, cor: 1, sag: 0 }[v.plane];
+  const hereName = (labAt(S.cross) & 0xffff) ? nameAt(S.cross) : '';
+  v.hd.innerHTML = `<b>${nm}</b> ${val} ${S.cross[ci] >= 0 ? '+' : '−'}${Math.abs(S.cross[ci]).toFixed(0)} mm` + (v.plane === 'ax' && hereName && S.tab !== 'quiz' ? `<br>${esc(hereName)}` : '');
+}
+function mvEvents(v) {
+  const c = v.cv; let drag = null; const pts = new Map();
+  c.addEventListener('contextmenu', e => e.preventDefault());
+  const toWorld = e => { const r = c.getBoundingClientRect(); return mvBasis(v).f(e.clientX - r.left, e.clientY - r.top); };
+  c.addEventListener('pointerdown', e => {
+    c.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
+    const wl = e.button === 2 || e.altKey, pan = e.shiftKey || e.button === 1;
+    drag = { x: e.clientX, y: e.clientY, wl, pan, w0: MV.wl.slice(), pan0: v.pan.slice(), moved: 0 };
+    if (pts.size === 2) { const [a, b] = [...pts.values()]; drag.pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: v.zoom }; }
+    if (!wl && !pan && pts.size === 1) mvClick(v, e, false);
+  });
+  c.addEventListener('pointermove', e => {
+    if (pts.has(e.pointerId)) pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (!drag) { const p = toWorld(e); c.title = S.tab !== 'quiz' && (labAt(p) & 0x8000 || labAt(p)) ? nameAt(p) : ''; return; }
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.moved = Math.max(drag.moved, Math.hypot(dx, dy));
+    if (drag.pinch && pts.size === 2) { const [a, b] = [...pts.values()]; v.zoom = clamp(drag.pinch.z * Math.hypot(a[0] - b[0], a[1] - b[1]) / drag.pinch.d, 0.6, 8); v.dirty = true; scheduleMV(); return; }
+    if (drag.wl) { MV.wl = [clamp(drag.w0[0] - dy * 0.8, 0, 255), clamp(drag.w0[1] + dx * 1.2, 10, 600)]; MV.views.forEach(x => x.dirty = true); scheduleMV(); if (S.slice !== 'off') { G.need = true; schedule(); } return; }
+    if (drag.pan) { const B = mvBasis(v), k = B.mmpp; const p = v.pan; const a = dx * k, b = dy * k; if (v.plane === 'ax') { v.pan = [drag.pan0[0] + a, drag.pan0[1] + b, drag.pan0[2] || 0]; } else if (v.plane === 'cor') { v.pan = [drag.pan0[0] + a, drag.pan0[1] || 0, (drag.pan0[2] || 0) + b]; } else { v.pan = [drag.pan0[0] || 0, drag.pan0[1] + a, (drag.pan0[2] || 0) + b]; } v.dirty = true; scheduleMV(); return; }
+    if (pts.size === 1) mvClick(v, e, true);
+  });
+  const end = e => { pts.delete(e.pointerId); if (drag && drag.moved < 4 && !drag.wl && !drag.pan && e.type === 'pointerup') mvClick(v, e, false, true); if (!pts.size) drag = null; };
+  c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end);
+  c.addEventListener('dblclick', () => { v.zoom = 1; v.pan = [0, 0, 0]; MV.wl = [128, 255]; MV.views.forEach(x => x.dirty = true); scheduleMV(); });
+  c.addEventListener('wheel', e => {
+    e.preventDefault();
+    if (e.ctrlKey || e.metaKey) { v.zoom = clamp(v.zoom * Math.exp(-e.deltaY * 0.004), 0.6, 8); v.dirty = true; scheduleMV(); return; }
+    const ax = { ax: 2, cor: 1, sag: 0 }[v.plane], p = S.cross.slice(); p[ax] += e.deltaY > 0 ? -1 : 1; setCross(p);
+  }, { passive: false });
+}
+function mvClick(v, e, dragging, final) {
+  const r = v.cv.getBoundingClientRect(), p = mvBasis(v).f(e.clientX - r.left, e.clientY - r.top);
+  setCross(p);
+  if (!final) return;
+  const s = structAt(p);
+  if (S.tab === 'quiz' && S.quiz.mode === 'find') { if (s) quizAnswer(s); return; }
+  if (S.tab === 'approach') return;
+  if (s) { s.anchor = null; S.sel = s; if (!mode(s)) ensureVisible(s); G.need = true; schedule(); renderSide(); MV.views.forEach(x => x.dirty = true); scheduleMV(); }
+}
+$$('#dockbar button[data-c]').forEach(b => b.addEventListener('click', () => { S.contrast = b.dataset.c; $$('#dockbar button[data-c]').forEach(x => x.classList.toggle('on', x === b)); MV.views.forEach(x => x.dirty = true); scheduleMV(); }));
+$$('#pv button').forEach(b => b.addEventListener('click', () => { $$('#pv button').forEach(x => x.classList.toggle('on', x === b)); $$('.mv').forEach(m => m.classList.toggle('show', m.dataset.p === b.dataset.pv)); MV.views.forEach(x => x.dirty = true); scheduleMV(); }));
+document.querySelector('.mv[data-p=ax]').classList.add('show');
+$('#labA').addEventListener('input', e => { S.labA = e.target.value / 100; MV.views.forEach(x => x.dirty = true); scheduleMV(); });
+$('#mriBtn').addEventListener('click', () => { const d = $('#dock'); d.classList.toggle('off'); $('#mriBtn').classList.toggle('on', !d.classList.contains('off')); G.need = true; schedule(); MV.views.forEach(x => x.dirty = true); scheduleMV(); });
+
+// ---------------- side panel ----------------
+$$('#tabs button').forEach(b => b.addEventListener('click', () => setTab(b.dataset.t)));
+function setTab(t) {
+  S.tab = t; $$('#tabs button').forEach(x => x.classList.toggle('on', x.dataset.t === t));
+  if (t !== 'approach') { G.key = null; G.tube = null; G.tube2 = null; S.appr = null; S.showAlt = false; }
+  if (t !== 'quiz') S.quiz.cur = null;
+  renderSide(); G.need = true; schedule(); MV.views.forEach(x => x.dirty = true); scheduleMV();
+}
+$('#q').addEventListener('input', e => { S.query = e.target.value.trim().toLowerCase(); if (S.tab !== 'anatomy') setTab('anatomy'); else renderTree(); });
+$('#q').addEventListener('keydown', e => { if (e.key === 'Enter') { const m = matches()[0]; if (m) { select(m); focusOn(m); ensureVisible(m); } } });
+$('#helpBtn').addEventListener('click', () => $('#help').showModal());
+function matches() { const q = S.query; if (!q) return []; return S.structs.filter(s => s.full.toLowerCase().includes(q) || (s.raw || '').toLowerCase().includes(q)).sort((a, b) => a.full.length - b.full.length); }
+function ensureVisible(s) { if (!mode(s)) { pushUndo(); S.ov.set(s.key, 2); afterVis(); } }
+function sysChip(s) { const r = KB.SYS[SYSI[s.sys]]; const c = s.nat.map(x => Math.round(x * 255)); return `<span class="chip"><i style="background:rgb(${c})"></i>${esc(r[1])}</span>`; }
+function renderSide() {
+  const el = $('#side');
+  if (S.tab === 'anatomy') {
+    el.innerHTML = `<div id="selcard"></div><h3>Systems</h3><div id="tree"></div>`;
+    renderSel(); renderTree();
+  } else if (S.tab === 'approach') renderApproaches();
+  else renderQuiz();
+}
+function renderSel() {
+  const el = $('#selcard'); if (!el) return; const s = S.sel;
+  if (!s) { el.innerHTML = `<div class="card"><h2>Pick a structure</h2><p class="note">Click anything in 3D or on the MRI, or search above. Peel layers with the slider; the MRI follows every click.</p><p class="note">${S.structs.length} structures · real 3T MRI of one volunteer.</p></div>`; return; }
+  const [desc, pearl, def] = s.info, srcNote = s.src === 'bp3d' ? 'BodyParts3D model fitted to this head (expect 2–3 mm misfit).' : s.src === 'head' ? 'Built from the MRI head outline.' : 'Segmented on this MRI (SPL/PNL atlas).';
+  const vol = s.vox ? `${(s.vox / 1000).toFixed(s.vox < 1000 ? 2 : 1)} cm³ · ` : '';
+  const q = encodeURIComponent(s.name.replace(/\s*\(.*?\)\s*/g, ' ').replace(/,.*$/, '').trim());
+  el.innerHTML = `<div class="card"><h2>${esc(s.name)}</h2>
+    <div class="chips">${s.side ? `<span class="chip">${s.side === 'L' ? 'Left' : 'Right'}</span>` : ''}${sysChip(s)}</div>
+    <div class="acts"><button id="aFocus">Focus</button><button id="aHide">Hide</button><button id="aFade">Fade</button><button id="aIso">Isolate</button>${s.lab ? '<button id="aMri">Centre MRI</button>' : ''}</div>
+    ${desc ? `<p>${esc(desc)}</p>` : ''}${pearl ? `<p class="pearl">${esc(pearl)}</p>` : ''}${def ? `<p class="def">If injured: ${esc(def)}</p>` : ''}
+    <p class="note mono">${vol}x ${fmt(s.c[0])} · y ${fmt(s.c[1])} · z ${fmt(s.c[2])} mm from the anterior commissure</p>
+    <p class="note">${srcNote} <a href="https://radiopaedia.org/search?lang=us&scope=articles&q=${q}" target="_blank" rel="noopener">Look up on Radiopaedia</a></p></div>`;
+  $('#aFocus').onclick = () => { ensureVisible(s); focusOn(s); };
+  $('#aHide').onclick = () => setOv([s.key], 0); $('#aFade').onclick = () => setOv([s.key], 1); $('#aIso').onclick = () => { isolate([s.key]); focusOn(s); };
+  if (s.lab) $('#aMri').onclick = () => setCross(s.c);
+}
+const fmt = v => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(0);
+function renderTree() {
+  renderSel(); const el = $('#tree'); if (!el) return;
+  const q = S.query, ms = q ? new Set(matches().map(s => s.key)) : null;
+  const VN = ['Hidden', 'Faded', 'Shown'];
+  el.innerHTML = KB.SYS.map(([k, name]) => {
+    let list = S.structs.filter(s => s.sys === k && s.mesh); if (ms) list = list.filter(s => ms.has(s.key)); if (!list.length) return '';
+    list.sort((a, b) => a.name.localeCompare(b.name) || a.side.localeCompare(b.side));
+    const modes = list.map(mode), allM = modes.every(m => m === modes[0]) ? modes[0] : -1;
+    const open = q || S.open.has(k) || (S.sel && S.sel.sys === k);
+    const c = KB.SYS[SYSI[k]][3];
+    return `<div class="sys ${open ? 'open' : ''}" data-s="${k}"><div class="sysrow"><i class="sw" style="background:rgb(${c})"></i><button class="nm">${esc(name)} <span class="ct">${list.length}</span></button><button class="vis" data-sv="${k}">${allM < 0 ? 'Mixed' : VN[allM]}</button></div>
+      <div class="items">${open ? list.map(s => `<div class="it ${S.sel === s ? 'sel' : ''}" data-k="${esc(s.key)}"><span class="sd">${s.side}</span><button class="n">${esc(s.name)}</button><button class="e ${mode(s) ? '' : 'h'}" title="Show / fade / hide">${['hide', 'fade', 'show'][mode(s)]}</button></div>`).join('') : ''}</div></div>`;
+  }).join('') || '<p class="note">No match.</p>';
+  el.querySelectorAll('.sys .nm').forEach(b => b.onclick = () => { const k = b.closest('.sys').dataset.s; S.open.has(k) ? S.open.delete(k) : S.open.add(k); renderTree(); });
+  el.querySelectorAll('.vis').forEach(b => b.onclick = () => { const k = b.dataset.sv, list = S.structs.filter(s => s.sys === k); const m = mode(list[0]); const next = m === 2 ? 1 : m === 1 ? 0 : 2; setOv(list.map(s => s.key), next); });
+  el.querySelectorAll('.it').forEach(r => { const s = S.byKey.get(isNaN(r.dataset.k) ? r.dataset.k : +r.dataset.k) || S.byKey.get(r.dataset.k);
+    r.querySelector('.n').onclick = () => { ensureVisible(s); select(s); focusOn(s, true); };
+    r.querySelector('.e').onclick = () => { const m = mode(s); setOv([s.key], m === 2 ? 1 : m === 1 ? 0 : 2); }; });
+}
+
+// ---------------- approaches ----------------
+const mean = P => mul(P.reduce((a, p) => add(a, p), [0, 0, 0]), 1 / Math.max(1, P.length));
+function pathSegs(entry, target) {
+  const L = len(sub(target, entry)), din = norm(sub(target, entry)), segs = [];
+  for (let t = 0; t <= L; t += 0.5) {
+    const q = add(entry, mul(din, t)), id = labAt(q) & 0x7fff, nm = nameAt(q);
+    const last = segs[segs.length - 1]; if (last && last.nm === nm) last.to = t; else segs.push({ nm, from: t, to: t, id });
+  }
+  // fold sub-millimetre flickers into their neighbours
+  const out = [];
+  for (const g of segs) { const last = out[out.length - 1]; if (last && (g.to - g.from < 0.6 && !g.id)) { last.to = g.to; continue; } if (last && last.nm === g.nm) { last.to = g.to; continue; } out.push({ ...g }); }
+  return out;
+}
+function computeApproach(a) {
+  const P = S.plan && S.plan.approaches[a.id]; if (!P) return null;
+  const entry = P.entry, target = P.target, din = norm(sub(target, entry)), d = mul(din, -1), L = len(sub(target, entry));
+  const near = [];
+  for (const s of S.structs) if (s.sys === 'artery' && s.mesh) {
+    const p = s.mesh.pos; let best = 1e9, at = 0;
+    for (let i = 0; i < p.length; i += 6) { const q = [p[i], p[i + 1], p[i + 2]], w = sub(q, entry), t = clamp(dot(w, din), 0, L), dd = len(sub(w, mul(din, t))); if (dd < best) { best = dd; at = t; } }
+    if (best < 5) near.push([best, s, at]);
+  }
+  near.sort((x, y) => x[0] - y[0]);
+  return { ...a, ...P, target, entry, d, din, L, segs: pathSegs(entry, target), near };
+}
+function renderApproaches() {
+  const el = $('#side'), a = S.appr;
+  if (!a) {
+    el.innerHTML = `<h2>Neurosurgical approaches</h2><p class="note">Each one is planned on this real head: the target is taken from the labelled anatomy, the entry is where the planned direction meets the scalp, and the corridor lists every structure the trajectory crosses.</p>` +
+      KB.APPROACHES.map(x => `<div class="card" style="cursor:pointer" data-a="${x.id}"><b>${esc(x.name)}</b><p class="note">${esc(x.indication)}</p></div>`).join('');
+    el.querySelectorAll('[data-a]').forEach(c => c.onclick = () => openApproach(c.dataset.a));
+    return;
+  }
+  const tipAt = t => { const tt = Math.min(t, a.L - 1); return a.segs.find(s => tt >= s.from && tt <= s.to + 0.5); };
+  const atT = S.apprDepth, at = tipAt(atT);
+  el.innerHTML = `<button id="back">← All approaches</button><h2 style="margin-top:12px">${esc(a.name)}</h2>
+   <p class="note">${esc(a.indication)}</p>
+   <div class="card"><b>How it is planned on this head</b><p style="margin:6px 0 8px">${esc(a.how)}</p>
+     <div class="checks">${a.checks.map(c => `<div class="ck ${c.ok ? 'ok' : 'no'}"><span class="mk">${c.ok ? '✓' : '!'}</span><span>${esc(c.label)}<br><small>${esc(String(c.value))}${typeof c.value === 'number' ? '' : ''} · expected ${esc(c.expect)}</small></span></div>`).join('')}</div>
+     ${a.alt ? `<div class="acts"><button id="altBtn" class="${S.showAlt ? 'on' : ''}">${S.showAlt ? 'Hide' : 'Show'} ${esc(a.alt.name.toLowerCase())}</button></div><p class="note">${esc(a.alt.note)}</p>` : ''}
+     <p class="note">Landmarks are measured on this head: skull points from the fitted skull (±3 mm), brain points from the MRI labels. ${S.showLm ? '' : ''}<button id="lmBtn" class="linkish">${S.showLm ? 'Hide' : 'Show'} landmarks</button></p></div>
+   <div class="card"><b>Trajectory</b> <span class="mono">${a.L.toFixed(0)} mm</span> from scalp to target.
+     <div class="acts"><button id="sv">Surgeon's view</button><button id="ov">Overview</button><button id="kh" class="${S.keyhole ? 'on' : ''}">Show opening</button></div>
+     <label class="note" style="display:block;margin-top:6px">Probe depth <span class="mono" id="pd">${atT.toFixed(0)} mm</span></label>
+     <input type="range" id="probe" min="0" max="${a.L.toFixed(1)}" step="0.5" value="${atT}" style="width:100%;accent-color:#40ebc8">
+     <p style="margin:4px 0 0">Tip is in: <b id="tipIn">${esc(at ? at.nm : '—')}</b></p></div>
+   <h3>Structures along the path</h3><div class="path">${a.segs.map((s, i) => `<div class="seg ${at === s ? 'at' : ''}" data-i="${i}"><span class="mono">${s.from.toFixed(0)} mm</span><span>${esc(s.nm)}</span><span class="bar" style="width:${Math.max(4, (s.to - s.from) * 1.6)}px"></span></div>`).join('')}</div>
+   ${a.near.length ? `<h3>Arteries within 5 mm of the line</h3>${a.near.slice(0, 6).map(([d, s, t]) => `<p class="warn">${d.toFixed(1)} mm from the line at ${t.toFixed(0)} mm depth — ${esc(s.full)}</p>`).join('')}` : ''}
+   <h3>Position</h3><p>${esc(a.position)}</p><h3>Steps</h3><ol class="steps">${a.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>
+   <h3>At risk</h3><div class="chips">${a.risk.map(r => { const s = S.structs.find(x => x.full.toLowerCase().includes(r.toLowerCase())); return s ? `<button class="chip" data-k="${esc(s.key)}">${esc(r)}</button>` : `<span class="chip">${esc(r)}</span>`; }).join('')}</div>
+   <p class="pearl">${esc(a.pearl)}</p>`;
+  $('#back').onclick = () => { S.appr = null; G.key = null; G.tube = null; G.tube2 = null; S.showAlt = false; renderSide(); G.need = true; schedule(); MV.views.forEach(x => x.dirty = true); scheduleMV(); };
+  $('#sv').onclick = () => surgeonView(); $('#ov').onclick = overview;
+  if ($('#altBtn')) $('#altBtn').onclick = () => { S.showAlt = !S.showAlt; G.tube2 = S.showAlt ? buildTube(a.entry, a.alt.tip, 0.8) : null; renderApproaches(); G.need = true; schedule(); MV.views.forEach(x => x.dirty = true); scheduleMV(); };
+  $('#lmBtn').onclick = () => { S.showLm = !S.showLm; renderApproaches(); schedule(); };
+  $('#kh').onclick = () => { S.keyhole = !S.keyhole; $('#kh').classList.toggle('on', S.keyhole); G.need = true; schedule(); };
+  $('#probe').oninput = e => { S.apprDepth = +e.target.value; setCross(add(a.entry, mul(a.din, S.apprDepth))); const at = tipAt(S.apprDepth); $('#tipIn').textContent = at ? at.nm : '—'; $('#pd').textContent = S.apprDepth.toFixed(0) + ' mm'; el.querySelectorAll('.seg').forEach((r, i) => r.classList.toggle('at', a.segs[i] === at)); };
+  el.querySelectorAll('.seg').forEach(r => r.onclick = () => { const s = a.segs[+r.dataset.i]; S.apprDepth = (s.from + s.to) / 2; $('#probe').value = S.apprDepth; $('#probe').oninput({ target: $('#probe') }); });
+  el.querySelectorAll('button.chip[data-k]').forEach(b => b.onclick = () => { const s = S.byKey.get(isNaN(b.dataset.k) ? b.dataset.k : +b.dataset.k); if (s) { ensureVisible(s); S.sel = s; G.need = true; schedule(); toast(s.full); } });
+}
+function openApproach(id) {
+  const a = computeApproach(KB.APPROACHES.find(x => x.id === id)); if (!a) { toast('Could not place this target on the atlas'); return; }
+  S.appr = a; S.apprDepth = a.L; S.sel = null; S.showAlt = false; G.tube2 = null; S.showLm = true;
+  G.tube = buildTube(a.entry, a.target, 0.9);
+  G.key = { p: a.entry, d: a.din, r: a.r, len: a.L, kind: a.kind };
+  setCross(a.target); renderSide();
+  pushUndo(); S.ov.clear(); S.iso = null; S.depth = 2; $('#depth').value = 2; afterVis();
+  overview();
+}
+function overview() {
+  const a = S.appr; if (!a) return; const side = norm(cross(a.d, [0, 0, 1])); let v = len(side) < 0.1 ? [1, 0, 0] : side; if (a.entry[0] * v[0] < 0) v = mul(v, -1); const dv = norm(add(v, mul(a.d, 0.5)));
+  animCam({ t: mean([a.entry, a.target]), yaw: Math.atan2(dv[0], dv[1]), pitch: Math.asin(clamp(dv[2], -1, 1)) * 0.6 + 0.15, dist: 400 });
+}
+function surgeonView() {
+  const a = S.appr; if (!a) return; const d = a.d;
+  animCam({ t: a.target, yaw: Math.atan2(d[0], d[1]), pitch: Math.asin(clamp(d[2], -1, 1)), dist: a.L + 170 });
+}
+
+// ---------------- quiz ----------------
+function renderQuiz() {
+  const el = $('#side'), Q = S.quiz;
+  el.innerHTML = `<h2>Anatomy quiz</h2>
+   <div class="seg2" id="qm"><button data-m="name" class="${Q.mode === 'name' ? 'on' : ''}">Name it</button><button data-m="find" class="${Q.mode === 'find' ? 'on' : ''}">Find it</button></div>
+   <div class="chips" style="margin-top:10px" id="qp">${KB.QUIZ.map(([k, n]) => `<button class="chip" style="${Q.pool === k ? 'border-color:var(--acc);color:var(--ink)' : ''}" data-p="${k}">${esc(n)}</button>`).join('')}</div>
+   <div class="stats"><div><span class="big">${Q.score}/${Q.n}</span><small>Score</small></div><div><span class="big">${Q.streak}</span><small>Streak</small></div><div><span class="big">${Q.best}</span><small>Best streak</small></div></div>
+   <div class="card" id="qcard"></div>`;
+  el.querySelectorAll('#qm button').forEach(b => b.onclick = () => { Q.mode = b.dataset.m; Q.cur = null; renderQuiz(); nextQ(); });
+  el.querySelectorAll('#qp button').forEach(b => b.onclick = () => { Q.pool = b.dataset.p; Q.cur = null; renderQuiz(); nextQ(); });
+  if (!Q.cur) nextQ(); else renderQCard();
+}
+function pool() { const f = KB.QUIZ.find(x => x[0] === S.quiz.pool)[2]; return S.structs.filter(s => s.mesh && f(s) && (s.vox == null || s.vox > 120) && s.sys !== 'skin' && !/unsegmented|^part of/i.test(s.raw || '')); }
+function nextQ() {
+  const Q = S.quiz, P = pool(); if (!P.length) return;
+  Q.cur = P[Math.floor(Math.random() * P.length)]; Q.answered = false;
+  const same = P.filter(s => s.name !== Q.cur.name && s.sys === Q.cur.sys), other = P.filter(s => s.name !== Q.cur.name);
+  const names = new Set([Q.cur.name]); const src = same.length >= 3 ? same : other;
+  while (names.size < 4 && names.size < src.length + 1) names.add(src[Math.floor(Math.random() * src.length)].name);
+  Q.opts = [...names].sort(() => Math.random() - 0.5);
+  if (Q.mode === 'name') { pushUndo(); S.ov.clear(); S.iso = null; S.depth = Math.min(Q.cur.layer, 5); $('#depth').value = S.depth; S.ov.set(Q.cur.key, 2); afterVis(); aimAt(Q.cur); setCross(Q.cur.c); }
+  S.sel = null; renderQCard(); G.need = true; schedule();
+}
+function renderQCard() {
+  const Q = S.quiz, el = $('#qcard'); if (!el || !Q.cur) return; const s = Q.cur;
+  if (Q.mode === 'name') {
+    el.innerHTML = `<p class="note">Name the highlighted structure (glowing in 3D, at the MRI crosshair).</p><div class="opts">${Q.opts.map(n => `<button data-n="${esc(n)}" class="${Q.answered ? (n === s.name ? 'ok' : (n === Q.pick ? 'no' : '')) : ''}">${esc(n)}</button>`).join('')}</div>${Q.answered ? fb() : ''}`;
+    el.querySelectorAll('.opts button').forEach(b => b.onclick = () => { if (Q.answered) return; Q.pick = b.dataset.n; score(Q.pick === s.name); renderQuiz(); });
+  } else {
+    el.innerHTML = `<p class="note">Click it in 3D or on any MRI view.</p><h2>${esc(s.full)}</h2>${Q.answered ? fb() : ''}`;
+  }
+  const nb = el.querySelector('#nq'); if (nb) nb.onclick = () => nextQ();
+  function fb() { const [d] = s.info; return `<p>${Q.lastOk ? '<b style="color:var(--ok)">Correct.</b>' : `<b style="color:var(--bad)">Not quite.</b> ${Q.mode === 'find' && Q.clicked ? 'You clicked ' + esc(Q.clicked) + '. ' : ''}It is the <b>${esc(s.full)}</b>.`}</p>${d ? `<p class="note">${esc(d)}</p>` : ''}<button id="nq" class="on">Next question</button>`; }
+}
+function score(ok) { const Q = S.quiz; Q.answered = true; Q.lastOk = ok; Q.n++; if (ok) { Q.score++; Q.streak++; if (Q.streak > Q.best) { Q.best = Q.streak; saveQ(); } } else Q.streak = 0; }
+function quizAnswer(s) {
+  const Q = S.quiz; if (Q.answered || !Q.cur) return;
+  const ok = s === Q.cur || (s.name === Q.cur.name && s.side === Q.cur.side); Q.clicked = s.full; score(ok);
+  S.sel = Q.cur; ensureVisible(Q.cur); focusOn(Q.cur, true); setCross(Q.cur.c); renderQuiz();
+}
+
+// ---------------- boot ----------------
+async function boot() {
+  try {
+    showProg('Loading the atlas');
+    const atlas = await (await fetch('data/atlas.json')).json();
+    S.dims = atlas.dims; S.O = atlas.origin;
+    S.labCol = [[0, 0, 0]]; atlas.labels.forEach(L => S.labCol[L.id] = L.rgb);
+    // SPL structures
+    for (const L of atlas.labels) {
+      const pr = KB.pretty(L.name), cls = KB.spl(L.v, L.name);
+      const s = addStruct({ key: L.id, lab: L.id, v: L.v, raw: L.name, name: pr.base, side: pr.side, sys: cls.sys, lobe: cls.lobe, layer: cls.layer, rgb: L.rgb, src: 'spl' });
+      S.byLab[L.id] = s;
+    }
+    addStruct({ key: 'head', name: 'Skin of head and neck', side: '', sys: 'skin', src: 'head', raw: 'skin' });
+    const plan = atlas.labels.map(L => ({ key: L.id, ids: [L.id], step: (L.v === 2 || L.v === 41 || (L.v >= 4000 && !(L.v >= 4011 && L.v <= 4028))) ? 2 : 1 }));
+    plan.push({ key: 'head', head: true, step: 2 });
+    prog.meshTotal = plan.length + 1;
+    const w = newWorker(), w2 = newWorker();
+    const labBuf = await fetchBuf('data/lab.png');
+    const labReady = new Promise((res, rej) => {
+      w.onmessage = e => {
+        const m = e.data;
+        if (m.cmd === 'lab') { S.lab = new Uint16Array(m.lab); res(); }
+        else if (m.cmd === 'stats') { S.bb = new Int32Array(m.bb); const cnt = new Int32Array(m.cnt); for (const s of S.structs) if (s.lab) s.vox = cnt[s.lab]; }
+        else if (m.cmd === 'mesh') { gotMesh(m); prog.meshes = m.done; showProg(`Building surfaces · ${m.done} of ${m.total}`); building(m.done, m.total); }
+        else if (m.cmd === 'done') { prog.meshes = prog.meshTotal; building(1, 1); if (S.tab === 'anatomy') renderTree(); else if (S.tab === 'quiz' && !S.quiz.cur) renderQuiz(); }
+        else if (m.cmd === 'error') rej(new Error(m.msg));
+      };
+    });
+    w.postMessage({ cmd: 'mesh', buf: labBuf, dims: S.dims, origin: S.O, nIds: atlas.labels.length, plan }, [labBuf]);
+    const [bpj, planJ, bpBuf, t1b, t2b, tisb] = await Promise.all([fetch('data/bp3d.json').then(r => r.json()), fetch('data/plan.json').then(r => r.json()), fetchBuf('data/bp3d.png'), fetchBuf('data/t1.png'), fetchBuf('data/t2.png'), fetchBuf('data/tis.png')]);
+    const [bp, t1, t2, tis] = await Promise.all([decodeIn(w2, bpBuf, 'bp'), decodeIn(w2, t1b, 't1'), decodeIn(w2, t2b, 't2'), decodeIn(w2, tisb, 'tis')]);
+    S.plan = planJ; S.tis = tis; S.LM = {}; planJ.landmarks.forEach(l => S.LM[l.key] = l);
+    w2.terminate();
+    S.t1 = t1; S.t2 = t2;
+    loadBP3D(bpj, bp);
+    await labReady;
+    upload3D();
+    S.loaded = true; finish();
+  } catch (err) { console.error(err); lmsg.textContent = 'Could not load: ' + err.message; }
+}
+function building(a, b) { const el = $('#tip2'); if (!el) return; el.style.display = a < b ? 'block' : 'none'; el.textContent = `Building 3D surfaces · ${a} of ${b}`; }
+let finished = 0;
+function finish() { if (++finished < 1) return; $('#load').style.display = 'none'; renderSide(); renderTicks(); initDone(); }
+function gotMesh(m) {
+  const s = S.byKey.get(m.key); if (!s) return;
+  const pos = new Float32Array(m.pos), nrm = new Float32Array(m.nrm), ao = new Uint8Array(m.ao), idx = new Uint32Array(m.idx);
+  s.mesh = mkMesh(pos, nrm, ao, idx); bounds(s);
+  G.need = true; schedule();
+}
+function bounds(s) {
+  const p = s.mesh.pos, b = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; let cx = 0, cy = 0, cz = 0;
+  for (let i = 0; i < p.length; i += 3) { const x = p[i], y = p[i + 1], z = p[i + 2]; cx += x; cy += y; cz += z; if (x < b[0]) b[0] = x; if (y < b[1]) b[1] = y; if (z < b[2]) b[2] = z; if (x > b[3]) b[3] = x; if (y > b[4]) b[4] = y; if (z > b[5]) b[5] = z; }
+  const n = p.length / 3; s.bb = b; s.c = [cx / n, cy / n, cz / n];
+}
+function loadBP3D(j, bytes) {
+  const buf = bytes.buffer;
+  for (const m of j.meshes) {
+    const q = new Uint16Array(buf, bytes.byteOffset + m.o, m.nv * 3), pos = new Float32Array(m.nv * 3);
+    for (let i = 0; i < q.length; i++) pos[i] = j.lo[i % 3] + q[i] * j.sc[i % 3];
+    const io = m.o + m.nv * 6, idx = m.u32 ? new Uint32Array(buf.slice(bytes.byteOffset + io, bytes.byteOffset + io + m.nt * 12)) : new Uint16Array(buf.slice(bytes.byteOffset + io, bytes.byteOffset + io + m.nt * 6));
+    const raw = m.name; let side = /^left /i.test(raw) ? 'L' : /^right /i.test(raw) ? 'R' : ''; if (!side) side = / left /i.test(raw) ? 'L' : / right /i.test(raw) ? 'R' : '';
+    let name = raw.replace(/\b(left|right) /gi, '').trim(); name = name.charAt(0).toUpperCase() + name.slice(1);
+    const sys = { bone: 'bone', teeth: 'bone', artery: 'artery', nerve: 'nerve', dura: 'dura', eye: 'eye' }[m.g];
+    const s = addStruct({ key: 'bp:' + raw, name, side, sys, src: 'bp3d', raw });
+    if (m.g === 'dura') s.defGhost = true, s.ghostA = 0.35;
+    s.pend = { pos, idx };
+  }
+}
+function upload3D() {
+  for (const s of S.structs) if (s.pend) { const { pos, idx } = s.pend; s.mesh = mkMesh(pos, vertexNormals(pos, idx), new Uint8Array(pos.length / 3), idx); bounds(s); s.pend = null; }
+  // MRI volume texture for the 3D slice
+  G.volTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_3D, G.volTex);
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  gl.texImage3D(gl.TEXTURE_3D, 0, gl.R8, S.dims[0], S.dims[1], S.dims[2], 0, gl.RED, gl.UNSIGNED_BYTE, S.t1);
+  gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  for (const p of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) gl.texParameteri(gl.TEXTURE_3D, p, gl.CLAMP_TO_EDGE);
+  G.need = true; schedule();
+}
+function initDone() {
+  initMV(); const ac = [0, 0, 0]; setCross(ac);
+  window.NA = { S, G, KB };
+}
+renderTicks(); resize(); if (cv.getBoundingClientRect().width < 520) G.cam.dist = 330; boot();
+}
+</script>
+</body>
+</html>

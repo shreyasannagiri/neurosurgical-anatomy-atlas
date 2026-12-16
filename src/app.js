@@ -1,0 +1,893 @@
+{
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const mul = (a, s) => [a[0] * s, a[1] * s, a[2] * s], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const len = a => Math.hypot(a[0], a[1], a[2]), norm = a => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const SYSI = {}; KB.SYS.forEach((s, i) => SYSI[s[0]] = i);
+const MAN = window.__MANIFEST || {};
+let toastT; function toast(m) { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => t.style.display = 'none', 3200); }
+
+// ---------------- state ----------------
+const S = {
+  structs: [], byKey: new Map(), byLab: [], sel: null, hover: null, cross: [0, 0, 0], depth: 3, ghostPeel: true,
+  colour: 'natural', iso: null, ov: new Map(), undo: [], tool: 'select', tab: 'anatomy', open: new Set(), query: '',
+  contrast: 't1', labA: 0.3, slice: 'off', sliceMri: true, appr: null, apprDepth: 0, keyhole: true,
+  quiz: { mode: 'name', pool: 'cortex', cur: null, answered: false, score: 0, n: 0, streak: 0, best: 0 }
+};
+try { const q = JSON.parse(localStorage.getItem('neuroatlas') || '{}'); if (q.best) S.quiz.best = q.best; } catch (e) { }
+const saveQ = () => { try { localStorage.setItem('neuroatlas', JSON.stringify({ best: S.quiz.best })); } catch (e) { } };
+
+// ---------------- loading ----------------
+const lbar = $('#lbar'), lmsg = $('#lmsg');
+const prog = { got: {}, total: MAN.total || 1, meshes: 0, meshTotal: 1 };
+function showProg(msg) {
+  const b = Object.values(prog.got).reduce((a, c) => a + c, 0);
+  const f = 0.75 * Math.min(1, b / prog.total) + 0.25 * (prog.meshes / prog.meshTotal);
+  lbar.style.width = (f * 100).toFixed(1) + '%';
+  if (msg) lmsg.textContent = msg;
+}
+async function fetchBuf(url) {
+  const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status);
+  if (!r.body) { const b = await r.arrayBuffer(); prog.got[url] = b.byteLength; showProg(); return b; }
+  const rd = r.body.getReader(), chunks = []; let n = 0;
+  for (; ;) { const { done, value } = await rd.read(); if (done) break; chunks.push(value); n += value.length; prog.got[url] = n; showProg(`Loading data · ${(Object.values(prog.got).reduce((a, c) => a + c, 0) / 1e6).toFixed(1)} of ${(prog.total / 1e6).toFixed(1)} MB`); }
+  const out = new Uint8Array(n); let o = 0; for (const c of chunks) { out.set(c, o); o += c.length; } return out.buffer;
+}
+const workerSrc = $('#src-mesher').textContent + '\n' + $('#src-worker').textContent;
+const wurl = URL.createObjectURL(new Blob([workerSrc], { type: 'text/javascript' }));
+function newWorker() { return new Worker(wurl); }
+function decodeIn(w, buf, key) {
+  return new Promise((res, rej) => {
+    const h = e => { if (e.data.cmd === 'decoded' && e.data.key === key) { w.removeEventListener('message', h); res(new Uint8Array(e.data.bytes)); } else if (e.data.cmd === 'error') rej(new Error(e.data.msg)); };
+    w.addEventListener('message', h); w.postMessage({ cmd: 'decode', buf, key }, [buf]);
+  });
+}
+
+// ---------------- WebGL ----------------
+const cv = $('#gl');
+const gl = cv.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: false });
+if (!gl) { $('#lmsg').textContent = 'This view needs WebGL2, which this browser does not provide.'; throw new Error('no webgl2'); }
+function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
+function prog_(vs, fs) { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.bindAttribLocation(p, 0, 'aP'); gl.bindAttribLocation(p, 1, 'aN'); gl.bindAttribLocation(p, 2, 'aO'); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name] = gl.getUniformLocation(p, a.name); } return { p, u }; }
+const VS = `#version 300 es
+layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in float aO;
+uniform mat4 uVP; out vec3 vP; out vec3 vN; out float vO;
+void main(){ vP=aP; vN=aN; vO=aO; gl_Position=uVP*vec4(aP,1.0); }`;
+const CUT = `
+uniform vec4 uClip; uniform int uClipOn; uniform vec4 uKey; uniform vec3 uKeyDir; uniform float uKeyLen; uniform int uKeyOn;
+bool cut(vec3 p){
+  if(uClipOn==1 && dot(vec4(p,1.0),uClip)>0.0) return true;
+  if(uKeyOn==1){ vec3 d=p-uKey.xyz; float t=dot(d,uKeyDir); if(t>-80.0 && t<uKeyLen){ float r=length(d-t*uKeyDir); if(r<uKey.w) return true; } }
+  return false; }`;
+const FS = `#version 300 es
+precision highp float;
+in vec3 vP; in vec3 vN; in float vO;
+uniform vec3 uEye, uCol, uL1, uL2; uniform float uAlpha, uSel, uAOk, uSpec, uShin, uEmis;
+${CUT}
+out vec4 o;
+void main(){
+  if(cut(vP)) discard;
+  vec3 N=normalize(vN); vec3 V=normalize(uEye-vP); bool back=!gl_FrontFacing; if(back) N=-N;
+  float occ=vO; float ao=mix(1.0, clamp(1.38-occ*1.15,0.30,1.0), uAOk);
+  float d1=max(dot(N,uL1),0.0), d2=max(dot(N,uL2),0.0);
+  float hemi=0.5+0.5*N.z;
+  vec3 amb=mix(vec3(0.17,0.16,0.18),vec3(0.36,0.37,0.42),hemi);
+  vec3 H=normalize(uL1+V); float sp=pow(max(dot(N,H),0.0),uShin)*uSpec;
+  float fr=pow(1.0-max(dot(N,V),0.0),3.0);
+  vec3 c=uCol*(amb*ao + vec3(1.0,0.96,0.92)*d1*(0.30+0.70*ao)*0.95 + vec3(0.55,0.65,0.85)*d2*0.30) + vec3(sp)*ao + fr*0.10*uCol;
+  if(back) c=uCol*vec3(0.42,0.36,0.36);
+  c=mix(c, vec3(1.0,0.82,0.28), uSel*0.42) + uSel*fr*vec3(1.0,0.75,0.2)*0.6 + uCol*uEmis;
+  float a=uAlpha; if(a<0.99) a=min(1.0,uAlpha*(0.55+0.75*fr));
+  o=vec4(c,a);
+}`;
+const FS_PICK = `#version 300 es
+precision highp float;
+in vec3 vP; in vec3 vN; in float vO; uniform vec3 uId;
+${CUT}
+out vec4 o; void main(){ if(cut(vP)) discard; o=vec4(uId,1.0); }`;
+const FS_XRAY = `#version 300 es
+precision highp float;
+in vec3 vP; in vec3 vN; in float vO; uniform vec3 uEye; uniform vec3 uCol;
+${CUT}
+out vec4 o; void main(){ if(cut(vP)) discard; vec3 N=normalize(vN); vec3 V=normalize(uEye-vP); float fr=pow(1.0-abs(dot(N,V)),1.6); o=vec4(uCol,0.10+0.55*fr); }`;
+const VS_SL = `#version 300 es
+layout(location=0) in vec3 aP; uniform mat4 uVP; out vec3 vP; void main(){ vP=aP; gl_Position=uVP*vec4(aP,1.0); }`;
+const FS_SL = `#version 300 es
+precision highp float; precision highp sampler3D;
+in vec3 vP; uniform sampler3D uT; uniform vec3 uO; uniform vec3 uD; uniform vec2 uWL;
+out vec4 o; void main(){ vec3 t=(vP-uO+0.5)/uD; if(any(lessThan(t,vec3(0.0)))||any(greaterThan(t,vec3(1.0)))) discard;
+ float v=texture(uT,t).r; v=clamp((v-uWL.x)/uWL.y+0.5,0.0,1.0); if(v<0.02) discard; o=vec4(vec3(v),1.0); }`;
+const VS_LN = `#version 300 es
+layout(location=0) in vec3 aP; uniform mat4 uVP; void main(){ gl_Position=uVP*vec4(aP,1.0); }`;
+const FS_LN = `#version 300 es
+precision highp float; uniform vec4 uC; out vec4 o; void main(){ o=uC; }`;
+const P = prog_(VS, FS), PP = prog_(VS, FS_PICK), PX = prog_(VS, FS_XRAY), PS = prog_(VS_SL, FS_SL), PL = prog_(VS_LN, FS_LN);
+gl.enable(gl.DEPTH_TEST);
+
+const G = { cam: { yaw: 0.55, pitch: 0.2, dist: 440, t: [0, -14, -14] }, need: true, vp: null, eye: [0, 0, 0], W: 1, H: 1, pickFB: null, pickTex: null, pickDB: null, pickW: 0, pickH: 0, volTex: null, lineBuf: gl.createBuffer(), quadBuf: gl.createBuffer(), tube: null };
+function perspective(fov, asp, n, f) { const t = 1 / Math.tan(fov / 2), nf = 1 / (n - f); return [t / asp, 0, 0, 0, 0, t, 0, 0, 0, 0, (f + n) * nf, -1, 0, 0, 2 * f * n * nf, 0]; }
+function lookAt(e, c, up) { const z = norm(sub(e, c)), x = norm(cross(up, z)), y = cross(z, x); return [x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot(x, e), -dot(y, e), -dot(z, e), 1]; }
+function mmul(a, b) { const o = new Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + j] * b[i * 4 + k]; o[i * 4 + j] = s; } return o; }
+function camVecs() {
+  const c = G.cam, d = [Math.sin(c.yaw) * Math.cos(c.pitch), Math.cos(c.yaw) * Math.cos(c.pitch), Math.sin(c.pitch)];
+  const eye = add(c.t, mul(d, c.dist)), fwd = mul(d, -1), right = norm(cross(fwd, [0, 0, 1])), up = cross(right, fwd);
+  return { eye, fwd, right, up };
+}
+function resize() {
+  const r = cv.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
+  const W = Math.max(1, Math.round(r.width * dpr)), H = Math.max(1, Math.round(r.height * dpr));
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; G.need = true; }
+  G.W = W; G.H = H;
+}
+function mkMesh(pos, nrm, ao, idx) {
+  const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+  const b = (data, loc, n, type, normd) => { const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, n, type, normd, 0, 0); };
+  b(pos, 0, 3, gl.FLOAT, false); b(nrm, 1, 3, gl.FLOAT, false); b(ao, 2, 1, gl.UNSIGNED_BYTE, true);
+  const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+  gl.bindVertexArray(null);
+  return { vao, n: idx.length, type: idx instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, pos, idx };
+}
+function vertexNormals(pos, idx) {
+  const n = new Float32Array(pos.length);
+  for (let t = 0; t < idx.length; t += 3) {
+    const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3;
+    const ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2], vx = pos[c] - pos[a], vy = pos[c + 1] - pos[a + 1], vz = pos[c + 2] - pos[a + 2];
+    const fx = uy * vz - uz * vy, fy = uz * vx - ux * vz, fz = ux * vy - uy * vx;
+    for (const o of [a, b, c]) { n[o] += fx; n[o + 1] += fy; n[o + 2] += fz; }
+  }
+  for (let i = 0; i < n.length; i += 3) { const l = Math.hypot(n[i], n[i + 1], n[i + 2]) || 1; n[i] /= l; n[i + 1] /= l; n[i + 2] /= l; }
+  return n;
+}
+
+// ---------------- structures ----------------
+function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967295; }
+function addStruct(o) {
+  const sysRow = KB.SYS[SYSI[o.sys]];
+  if (o.layer == null) o.layer = sysRow[2];
+  let base = (o.sys === 'cortex' && o.lobe) ? KB.LOBE_TINT[o.lobe] : sysRow[3];
+  if (/eyeball/i.test(o.name)) base = [238, 234, 226];
+  if (/lens|cornea/i.test(o.name)) base = [205, 225, 235];
+  if (/iris/i.test(o.name)) base = [110, 140, 120];
+  if (o.sys === 'cereb' && /white matter/i.test(o.name)) base = [240, 230, 212];
+  if (o.sys === 'cereb' && /nucle/i.test(o.name)) base = [184, 140, 128];
+  if (/teeth/i.test(o.name)) base = [244, 238, 222];
+  const j = (hash(o.name) - 0.5) * (o.sys === 'cortex' || o.sys === 'cereb' ? 0.16 : 0.08);
+  o.nat = base.map(c => clamp(c / 255 * (1 + j), 0, 1));
+  o.atl = o.rgb ? o.rgb.map(c => c / 255) : o.nat;
+  o.full = o.name + (o.side ? (o.side === 'L' ? ', left' : ', right') : '');
+  o.info = KB.info(o.name, o.sys);
+  if (/\(STN\)/.test(o.name)) o.info = [o.info[0], o.info[1] + ' Caution: in this atlas the STN label sits about 6 mm medial to its usual position.', o.info[2]];
+  o.spec = { cortex: [0.22, 36], cereb: [0.2, 36], brainstem: [0.2, 30], artery: [0.45, 60], nerve: [0.3, 40], bone: [0.10, 14], skin: [0.12, 18], muscle: [0.22, 30], eye: [0.5, 70], vent: [0.4, 50] }[o.sys] || [0.18, 30];
+  o.aok = o.src === 'spl' ? 1 : 0;
+  S.structs.push(o); S.byKey.set(o.key, o);
+  return o;
+}
+
+// ---------------- visibility ----------------
+function mode(s) { // 0 hidden, 1 ghost, 2 solid
+  if (S.iso) return S.iso.has(s.key) ? 2 : (S.ov.get(s.key) === 1 ? 1 : 0);
+  const o = S.ov.get(s.key); if (o != null) return o;
+  if (s.layer >= S.depth) return s.defGhost ? 1 : 2;
+  if (S.ghostPeel && s.layer === S.depth - 1) return 1;
+  return 0;
+}
+function pushUndo() { S.undo.push({ ov: new Map(S.ov), iso: S.iso ? new Set(S.iso) : null, depth: S.depth }); if (S.undo.length > 60) S.undo.shift(); }
+function undo() { const u = S.undo.pop(); if (!u) { toast('Nothing to undo'); return; } S.ov = u.ov; S.iso = u.iso; S.depth = u.depth; $('#depth').value = S.depth; afterVis(); }
+function setOv(keys, m) { pushUndo(); for (const k of keys) S.ov.set(k, m); afterVis(); }
+function isolate(keys) { pushUndo(); S.iso = new Set(keys); afterVis(); toast('Isolated. Use “Show everything” or Ctrl Z to bring the rest back.'); }
+function showAll() { pushUndo(); S.ov.clear(); S.iso = null; afterVis(); }
+function afterVis() { renderTicks(); G.need = true; schedule(); if (S.tab === 'anatomy') renderTree(); }
+
+// ---------------- rendering ----------------
+let raf = 0; function schedule() { if (!raf) raf = requestAnimationFrame(frame); }
+function frame() { raf = 0; resize(); if (G.need) { G.need = false; draw(); } placePin(); placeLandmarks(); }
+function placeLandmarks() {
+  const box = $('#lms'); const a = S.appr;
+  if (!a || !S.showLm || S.tab !== 'approach') { box.innerHTML = ''; return; }
+  const keys = [...(a.show || [])];
+  const en = { p: a.entry, name: 'Entry', cls: 'en' }, tg = { p: a.target, name: 'Target', cls: 'tg' }, items = [];
+  for (const l of keys.map(k => S.LM[k]).filter(Boolean)) {
+    if (len(sub(l.p, a.entry)) < 6) en.name = 'Entry: ' + l.name;
+    else if (len(sub(l.p, a.target)) < 6) tg.name = 'Target: ' + l.name;
+    else if (!items.some(o => len(sub(o.p, l.p)) < 4)) items.push({ p: l.p, name: l.name, cls: '' });
+  }
+  items.push(en, tg);
+  if (S.showAlt && a.alt) items.push({ p: a.alt.tip, name: 'Classic aim at 7 cm', cls: 'alt' });
+  const placed = [];
+  box.innerHTML = items.map(it => ({ it, q: project(it.p) })).filter(o => o.q).sort((a, b) => a.q[1] - b.q[1]).map(({ it, q }) => {
+    const w = 7 * it.name.length + 14; let ly = q[1];
+    for (let k = 0; k < 8 && placed.some(r => Math.abs(r[1] - ly) < 15 && q[0] < r[0] + r[2] && q[0] + w > r[0]); k++) ly += 15;
+    placed.push([q[0], ly, w]);
+    const flip = q[0] + w > box.clientWidth - 4 && q[0] - w > 4;
+    return `<div class="lmk ${it.cls} ${flip ? 'flip' : ''}" style="left:${q[0]}px;top:${q[1]}px"><i></i><span style="transform:translateY(${ly - q[1]}px)">${esc(it.name)}</span></div>`;
+  }).join('');
+}
+function lights(v) {
+  const l1 = norm(add(add(mul(v.right, -0.45), mul(v.up, 0.65)), mul(v.fwd, -0.62)));
+  const l2 = norm(add(add(mul(v.right, 0.8), mul(v.up, -0.2)), mul(v.fwd, -0.4)));
+  return [l1, l2];
+}
+function cutUniforms(u, isOuter) {
+  gl.uniform4fv(u.uClip, G.clip || [0, 0, 0, 0]); gl.uniform1i(u.uClipOn, G.clip ? 1 : 0);
+  const k = G.key;
+  if (k && S.keyhole) {
+    const r = isOuter ? k.r : (k.kind === 'burr' ? 0 : k.r * 0.38);
+    gl.uniform4f(u.uKey, k.p[0], k.p[1], k.p[2], r); gl.uniform3fv(u.uKeyDir, k.d); gl.uniform1f(u.uKeyLen, isOuter ? 90 : k.len); gl.uniform1i(u.uKeyOn, r > 0 ? 1 : 0);
+  } else gl.uniform1i(u.uKeyOn, 0);
+}
+function sliceClip(v) {
+  if (S.slice === 'off') return null;
+  const ax = S.slice === 'ax' ? 2 : S.slice === 'cor' ? 1 : 0, n = [0, 0, 0];
+  const sgn = (v.eye[ax] - S.cross[ax]) >= 0 ? 1 : -1; n[ax] = sgn;
+  return [n[0], n[1], n[2], -sgn * S.cross[ax]];
+}
+function draw() {
+  const v = camVecs(); G.eye = v.eye;
+  const asp = G.W / G.H, proj = perspective(30 * Math.PI / 180, asp, 10, 3000), view = lookAt(v.eye, G.cam.t, [0, 0, 1]);
+  G.vp = mmul(proj, view); G.view = view; G.proj = proj;
+  G.clip = sliceClip(v);
+  gl.viewport(0, 0, G.W, G.H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  const [l1, l2] = lights(v);
+  gl.useProgram(P.p); const u = P.u;
+  gl.uniformMatrix4fv(u.uVP, false, G.vp); gl.uniform3fv(u.uEye, v.eye); gl.uniform3fv(u.uL1, l1); gl.uniform3fv(u.uL2, l2);
+  gl.disable(gl.BLEND); gl.depthMask(true); gl.disable(gl.CULL_FACE);
+  const ghosts = [];
+  for (const s of S.structs) {
+    if (!s.mesh) continue; const m = mode(s); if (!m) continue;
+    if (m === 1) { ghosts.push(s); continue; }
+    drawS(s, u, 1);
+  }
+  // MRI slice
+  if (G.clip && S.sliceMri && G.volTex) drawSlice();
+  // trajectory
+  if (G.tube) drawTube(u, G.tube, [0.25, 0.92, 0.78]);
+  if (G.tube2) drawTube(u, G.tube2, [1.0, 0.66, 0.2]);
+  // ghosts back-to-front
+  if (ghosts.length) {
+    gl.useProgram(P.p);
+    ghosts.sort((a, b) => len(sub(b.c, v.eye)) - len(sub(a.c, v.eye)));
+    gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
+    for (const s of ghosts) drawS(s, u, s.ghostA || (s.sys === 'bone' ? 0.42 : 0.32));
+    gl.disable(gl.CULL_FACE); gl.depthMask(true);
+  }
+  // x-ray of the selection / quiz target
+  const xr = S.quiz.cur && S.tab === 'quiz' && S.quiz.mode === 'name' ? S.quiz.cur : S.sel;
+  if (xr && xr.mesh) {
+    gl.useProgram(PX.p); gl.uniformMatrix4fv(PX.u.uVP, false, G.vp); gl.uniform3fv(PX.u.uEye, v.eye); gl.uniform3f(PX.u.uCol, 1, 0.83, 0.3);
+    cutUniforms(PX.u, xr.layer <= 2);
+    gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE, gl.ZERO, gl.ONE); gl.depthMask(false); gl.depthFunc(gl.GREATER);
+    gl.bindVertexArray(xr.mesh.vao); gl.drawElements(gl.TRIANGLES, xr.mesh.n, xr.mesh.type, 0);
+    gl.depthFunc(gl.LESS); gl.depthMask(true); gl.disable(gl.BLEND);
+  }
+  drawCrossMarker();
+  gl.bindVertexArray(null);
+}
+function drawS(s, u, alpha) {
+  const col = S.colour === 'atlas' ? s.atl : s.nat;
+  gl.uniform3fv(u.uCol, col); gl.uniform1f(u.uAlpha, alpha);
+  const hl = (S.sel === s ? 1 : 0) || (S.tab === 'quiz' && S.quiz.cur === s && S.quiz.mode === 'name' ? 1 : 0);
+  gl.uniform1f(u.uSel, hl ? 1 : (S.hover === s ? 0.35 : 0));
+  gl.uniform1f(u.uAOk, s.aok); gl.uniform1f(u.uSpec, s.spec[0]); gl.uniform1f(u.uShin, s.spec[1]); gl.uniform1f(u.uEmis, 0);
+  cutUniforms(u, s.layer <= 2);
+  gl.bindVertexArray(s.mesh.vao); gl.drawElements(gl.TRIANGLES, s.mesh.n, s.mesh.type, 0);
+}
+function drawSlice() {
+  const ax = S.slice === 'ax' ? 2 : S.slice === 'cor' ? 1 : 0, c = S.cross[ax], O = S.O, D = S.dims;
+  const lo = [O[0] - 0.5, O[1] - 0.5, O[2] - 0.5], hi = [O[0] + D[0] - 0.5, O[1] + D[1] - 0.5, O[2] + D[2] - 0.5];
+  const q = []; const corners = [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]];
+  const a1 = (ax + 1) % 3, a2 = (ax + 2) % 3;
+  for (const [i, j] of corners) { const p = [0, 0, 0]; p[ax] = c; p[a1] = i ? hi[a1] : lo[a1]; p[a2] = j ? hi[a2] : lo[a2]; q.push(...p); }
+  gl.useProgram(PS.p); gl.uniformMatrix4fv(PS.u.uVP, false, G.vp);
+  gl.uniform3fv(PS.u.uO, O); gl.uniform3fv(PS.u.uD, D); gl.uniform2f(PS.u.uWL, MV.wl[0] / 255, MV.wl[1] / 255);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_3D, G.volTex); gl.uniform1i(PS.u.uT, 0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, G.quadBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(q), gl.DYNAMIC_DRAW);
+  gl.bindVertexArray(null); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+  gl.disableVertexAttribArray(1); gl.disableVertexAttribArray(2); gl.vertexAttrib3f(1, 0, 0, 1); gl.vertexAttrib1f(2, 0);
+  gl.drawArrays(gl.TRIANGLES, 0, 6);
+}
+function drawCrossMarker() {
+  const c = S.cross, L = 7, pts = [c[0] - L, c[1], c[2], c[0] + L, c[1], c[2], c[0], c[1] - L, c[2], c[0], c[1] + L, c[2], c[0], c[1], c[2] - L, c[0], c[1], c[2] + L];
+  gl.useProgram(PL.p); gl.uniformMatrix4fv(PL.u.uVP, false, G.vp);
+  gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, G.lineBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pts), gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+  gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  const cols = [[0.37, 0.70, 1, 0.95], [0.37, 0.70, 1, 0.95], [1, 0.42, 0.33, 0.95]];
+  gl.uniform4fv(PL.u.uC, [0.95, 0.76, 0.31, 0.95]); gl.drawArrays(gl.LINES, 0, 2);
+  gl.uniform4fv(PL.u.uC, cols[0]); gl.drawArrays(gl.LINES, 2, 2);
+  gl.uniform4fv(PL.u.uC, cols[2]); gl.drawArrays(gl.LINES, 4, 2);
+  gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+}
+function buildTube(a, b, r) {
+  const d = norm(sub(b, a)), t1 = norm(cross(d, Math.abs(d[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0])), t2 = cross(d, t1), N = 14, pos = [], nrm = [], idx = [];
+  for (let k = 0; k < 2; k++) for (let i = 0; i < N; i++) { const an = i / N * Math.PI * 2, n = add(mul(t1, Math.cos(an)), mul(t2, Math.sin(an))); const p = add(k ? b : a, mul(n, r)); pos.push(...p); nrm.push(...n); }
+  for (let i = 0; i < N; i++) { const j = (i + 1) % N; idx.push(i, j, N + i, j, N + j, N + i); }
+  // tip sphere
+  const base = pos.length / 3, R = r * 2.2, ST = 10;
+  for (let y = 0; y <= ST; y++) for (let x = 0; x <= ST; x++) { const th = y / ST * Math.PI, ph = x / ST * Math.PI * 2, n = [Math.sin(th) * Math.cos(ph), Math.sin(th) * Math.sin(ph), Math.cos(th)]; pos.push(...add(b, mul(n, R))); nrm.push(...n); }
+  for (let y = 0; y < ST; y++) for (let x = 0; x < ST; x++) { const i = base + y * (ST + 1) + x; idx.push(i, i + ST + 1, i + 1, i + 1, i + ST + 1, i + ST + 2); }
+  const P = new Float32Array(pos), Nn = new Float32Array(nrm), A = new Uint8Array(P.length / 3), I = new Uint16Array(idx);
+  return mkMesh(P, Nn, A, I);
+}
+function drawTube(u, T, col) {
+  gl.useProgram(P.p); gl.uniform3fv(u.uCol, col); gl.uniform1f(u.uAlpha, 1); gl.uniform1f(u.uSel, 0); gl.uniform1f(u.uAOk, 0); gl.uniform1f(u.uSpec, 0.5); gl.uniform1f(u.uShin, 40); gl.uniform1f(u.uEmis, 0.35);
+  gl.uniform1i(u.uClipOn, 0); gl.uniform1i(u.uKeyOn, 0);
+  gl.bindVertexArray(T.vao); gl.drawElements(gl.TRIANGLES, T.n, T.type, 0);
+  // see-through pass
+  gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE, gl.ZERO, gl.ONE); gl.depthFunc(gl.GREATER); gl.depthMask(false);
+  gl.uniform1f(u.uAlpha, 0.5); gl.drawElements(gl.TRIANGLES, T.n, T.type, 0);
+  gl.depthFunc(gl.LESS); gl.depthMask(true); gl.disable(gl.BLEND);
+}
+
+// ---------------- picking ----------------
+function ensurePick() {
+  const W = Math.max(1, G.W >> 1), H = Math.max(1, G.H >> 1);
+  if (G.pickFB && G.pickW === W && G.pickH === H) return;
+  if (!G.pickFB) { G.pickFB = gl.createFramebuffer(); G.pickTex = gl.createTexture(); G.pickDB = gl.createRenderbuffer(); }
+  gl.bindTexture(gl.TEXTURE_2D, G.pickTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.bindRenderbuffer(gl.RENDERBUFFER, G.pickDB); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, W, H);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, G.pickFB); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, G.pickTex, 0);
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, G.pickDB); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  G.pickW = W; G.pickH = H;
+}
+function pick(px, py) { // css px
+  if (!G.vp) return null;
+  ensurePick(); const r = cv.getBoundingClientRect();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, G.pickFB); gl.viewport(0, 0, G.pickW, G.pickH);
+  gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
+  gl.useProgram(PP.p); gl.uniformMatrix4fv(PP.u.uVP, false, G.vp);
+  const list = S.structs.filter(s => s.mesh && mode(s) === 2);
+  const any = list.length ? list : S.structs.filter(s => s.mesh && mode(s) === 1);
+  any.forEach((s, i) => { const id = i + 1; gl.uniform3f(PP.u.uId, (id & 255) / 255, ((id >> 8) & 255) / 255, ((id >> 16) & 255) / 255); cutUniforms(PP.u, s.layer <= 2); gl.bindVertexArray(s.mesh.vao); gl.drawElements(gl.TRIANGLES, s.mesh.n, s.mesh.type, 0); });
+  const x = Math.floor(px / r.width * G.pickW), y = Math.floor((1 - py / r.height) * G.pickH), out = new Uint8Array(4);
+  gl.readPixels(clamp(x, 0, G.pickW - 1), clamp(y, 0, G.pickH - 1), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, out);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindVertexArray(null);
+  gl.viewport(0, 0, G.W, G.H);
+  const id = out[0] + (out[1] << 8) + (out[2] << 16);
+  return id ? any[id - 1] : null;
+}
+function rayAt(px, py) {
+  const r = cv.getBoundingClientRect(), v = camVecs(), tn = Math.tan(15 * Math.PI / 180), asp = r.width / r.height;
+  const u = (px / r.width) * 2 - 1, w = 1 - (py / r.height) * 2;
+  return { o: v.eye, d: norm(add(v.fwd, add(mul(v.right, u * asp * tn), mul(v.up, w * tn)))) };
+}
+function hitMesh(s, ray) {
+  const p = s.mesh.pos, I = s.mesh.idx; let best = Infinity;
+  const [ox, oy, oz] = ray.o, [dx, dy, dz] = ray.d;
+  for (let t = 0; t < I.length; t += 3) {
+    const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3;
+    const e1x = p[b] - p[a], e1y = p[b + 1] - p[a + 1], e1z = p[b + 2] - p[a + 2], e2x = p[c] - p[a], e2y = p[c + 1] - p[a + 1], e2z = p[c + 2] - p[a + 2];
+    const hx = dy * e2z - dz * e2y, hy = dz * e2x - dx * e2z, hz = dx * e2y - dy * e2x, det = e1x * hx + e1y * hy + e1z * hz;
+    if (Math.abs(det) < 1e-9) continue; const f = 1 / det, sx = ox - p[a], sy = oy - p[a + 1], sz = oz - p[a + 2];
+    const uu = f * (sx * hx + sy * hy + sz * hz); if (uu < 0 || uu > 1) continue;
+    const qx = sy * e1z - sz * e1y, qy = sz * e1x - sx * e1z, qz = sx * e1y - sy * e1x, vv = f * (dx * qx + dy * qy + dz * qz); if (vv < 0 || uu + vv > 1) continue;
+    const tt = f * (e2x * qx + e2y * qy + e2z * qz); if (tt > 1 && tt < best) {
+      const hp = [ox + dx * tt, oy + dy * tt, oz + dz * tt];
+      if (G.clip && hp[0] * G.clip[0] + hp[1] * G.clip[1] + hp[2] * G.clip[2] + G.clip[3] > 0) continue;
+      best = tt;
+    }
+  }
+  return best < Infinity ? add(ray.o, mul(ray.d, best)) : null;
+}
+function anchorOf(s) {
+  if (s.anchor) return s.anchor;
+  const v = camVecs(), p = s.mesh ? s.mesh.pos : null; if (!p) return s.c;
+  let best = -Infinity, bi = 0; const c = s.c;
+  for (let i = 0; i < p.length; i += 9) { const q = [p[i] - c[0], p[i + 1] - c[1], p[i + 2] - c[2]]; const sc = -dot(q, v.fwd) - 0.6 * len(sub(q, mul(v.fwd, dot(q, v.fwd)))); if (sc > best) { best = sc; bi = i; } }
+  return [p[bi], p[bi + 1], p[bi + 2]];
+}
+function project(p) {
+  const m = G.vp; if (!m) return null; const x = m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], y = m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13], w = m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15];
+  if (w <= 0) return null; const r = cv.getBoundingClientRect(); return [(x / w * 0.5 + 0.5) * r.width, (1 - (y / w * 0.5 + 0.5)) * r.height];
+}
+function placePin() {
+  const pin = $('#pin'), s = S.tab === 'quiz' ? null : S.sel;
+  if (!s || !s.mesh || !mode(s)) { pin.style.display = 'none'; return; }
+  const q = project(anchorOf(s)); if (!q) { pin.style.display = 'none'; return; }
+  pin.style.display = 'block';
+  const dot_ = pin.querySelector('.dot'), lbl = pin.querySelector('.lbl'), ln = $('#pinline');
+  dot_.style.left = q[0] + 'px'; dot_.style.top = q[1] + 'px';
+  lbl.textContent = s.full; const lx = q[0] + 40, ly = q[1] - 46;
+  lbl.style.left = (lx - 14) + 'px'; lbl.style.top = (ly + 30) + 'px';
+  ln.setAttribute('x1', q[0]); ln.setAttribute('y1', q[1]); ln.setAttribute('x2', lx); ln.setAttribute('y2', ly + 6);
+}
+
+// ---------------- 3D interaction ----------------
+{
+  const pts = new Map(); let drag = null, lastTap = 0, hoverT = 0;
+  cv.addEventListener('contextmenu', e => e.preventDefault());
+  cv.addEventListener('pointerdown', e => {
+    cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
+    drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, yaw: G.cam.yaw, pitch: G.cam.pitch, t: G.cam.t.slice(), dist: G.cam.dist, pan: e.shiftKey || e.button === 2 || e.button === 1, moved: 0, pinch: null };
+    if (pts.size === 2) { const [a, b] = [...pts.values()]; drag.pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), dist: G.cam.dist, mx: (a[0] + b[0]) / 2, my: (a[1] + b[1]) / 2, t: G.cam.t.slice() }; }
+  });
+  cv.addEventListener('pointermove', e => {
+    if (pts.has(e.pointerId)) pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (!drag) { const now = performance.now(); if (now - hoverT > 70 && e.pointerType === 'mouse') { hoverT = now; const r = cv.getBoundingClientRect(); const s = pick(e.clientX - r.left, e.clientY - r.top); if (s !== S.hover) { S.hover = s; G.need = true; schedule(); } const tip = $('#tip'); if (s) { tip.style.display = 'block'; tip.textContent = s.full; tip.style.left = (e.clientX - r.left + 14) + 'px'; tip.style.top = (e.clientY - r.top + 12) + 'px'; } else tip.style.display = 'none'; } return; }
+    $('#tip').style.display = 'none';
+    if (drag.pinch && pts.size === 2) { const [a, b] = [...pts.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); G.cam.dist = clamp(drag.pinch.dist * drag.pinch.d / Math.max(d, 1), 60, 1200); const v = camVecs(), k = G.cam.dist / 700; G.cam.t = add(drag.pinch.t, add(mul(v.right, -((a[0] + b[0]) / 2 - drag.pinch.mx) * k), mul(v.up, ((a[1] + b[1]) / 2 - drag.pinch.my) * k))); drag.moved = 99; G.need = true; schedule(); return; }
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.moved = Math.max(drag.moved, Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy));
+    if (drag.pan) { const v = camVecs(), k = G.cam.dist / 700; G.cam.t = add(drag.t, add(mul(v.right, -dx * k), mul(v.up, dy * k))); }
+    else { G.cam.yaw = drag.yaw - dx * 0.008; G.cam.pitch = clamp(drag.pitch + dy * 0.008, -1.55, 1.55); }
+    G.need = true; schedule();
+  });
+  const end = e => {
+    pts.delete(e.pointerId);
+    if (drag && drag.moved < 5 && !drag.pinch && e.type === 'pointerup' && e.button === 0) {
+      const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, s = pick(x, y), now = performance.now();
+      if (s && now - lastTap < 320) focusOn(s); else clickStruct(s, x, y);
+      lastTap = now;
+    }
+    if (!pts.size) drag = null;
+  };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+  cv.addEventListener('pointerleave', () => { if (S.hover) { S.hover = null; G.need = true; schedule(); } $('#tip').style.display = 'none'; });
+  cv.addEventListener('wheel', e => { e.preventDefault(); G.cam.dist = clamp(G.cam.dist * Math.exp(e.deltaY * 0.0012), 60, 1200); G.need = true; schedule(); }, { passive: false });
+}
+function clickStruct(s, x, y) {
+  if (S.tab === 'quiz' && S.quiz.mode === 'find') { if (s) quizAnswer(s); return; }
+  if (!s) { if (S.tool === 'select') select(null); return; }
+  if (S.tool === 'hide') { setOv([s.key], 0); toast(`${s.full} hidden`); return; }
+  if (S.tool === 'fade') { setOv([s.key], 1); return; }
+  if (S.tool === 'isolate') { isolate([s.key]); select(s); return; }
+  const hp = hitMesh(s, rayAt(x, y));
+  s.anchor = hp;
+  select(s, hp ? add(hp, mul(rayAt(x, y).d, 0.8)) : null);
+}
+function select(s, crossPt) {
+  if (S.sel && S.sel !== s) S.sel.anchor = null;
+  S.sel = s;
+  if (s) { const p = crossPt || s.c; if (p) setCross(p, true); }
+  G.need = true; schedule(); if (S.tab === 'anatomy') renderSide(); else renderTree();
+  if (s && S.tab === 'anatomy') $('#side').scrollTop = 0;
+}
+function focusOn(s, keepDist) {
+  const b = s.bb, c = s.c, size = Math.max(b[3] - b[0], b[4] - b[1], b[5] - b[2]);
+  animCam({ t: c, dist: keepDist ? G.cam.dist : clamp(size * 3.2 + 60, 90, 700) });
+}
+function aimAt(s) {
+  const b = s.bb, size = Math.max(b[3] - b[0], b[4] - b[1], b[5] - b[2]); let d = sub(s.c, [0, -18, 6]); if (len(d) < 8) d = [0.6, 0.8, 0.2]; d = norm(d);
+  animCam({ t: s.c, yaw: Math.atan2(d[0], d[1]), pitch: clamp(Math.asin(clamp(d[2], -1, 1)), -1.2, 1.2), dist: clamp(size * 3 + 170, 180, 600) });
+}
+let camAnim = 0;
+function animCam(to) {
+  const from = { yaw: G.cam.yaw, pitch: G.cam.pitch, dist: G.cam.dist, t: G.cam.t.slice() }, t0 = performance.now(), D = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 450;
+  if (to.yaw != null) { let dy = to.yaw - from.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); to.yaw = from.yaw + dy; }
+  cancelAnimationFrame(camAnim);
+  const step = () => { const k = Math.min(1, (performance.now() - t0) / D), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+    for (const f of ['yaw', 'pitch', 'dist']) if (to[f] != null) G.cam[f] = from[f] + (to[f] - from[f]) * e;
+    if (to.t) G.cam.t = add(from.t, mul(sub(to.t, from.t), e));
+    G.need = true; schedule(); if (k < 1) camAnim = requestAnimationFrame(step); };
+  step();
+}
+const VIEWS = { A: [0, 0.05], P: [Math.PI, 0.05], L: [-Math.PI / 2, 0.05], R: [Math.PI / 2, 0.05], S: [0, 1.5], I: [0, -1.5] };
+$$('#views button').forEach(b => b.addEventListener('click', () => { const v = b.dataset.v; if (v === 'reset') animCam({ yaw: 0.55, pitch: 0.2, dist: 440, t: [0, -14, -14] }); else animCam({ yaw: VIEWS[v][0], pitch: VIEWS[v][1] }); }));
+$('#colmode').addEventListener('change', e => { S.colour = e.target.value; G.need = true; schedule(); });
+$$('#tools button[data-m]').forEach(b => b.addEventListener('click', () => { S.tool = b.dataset.m; $$('#tools button[data-m]').forEach(x => x.classList.toggle('on', x === b)); }));
+$('#undoBtn').addEventListener('click', undo); $('#allBtn').addEventListener('click', showAll);
+$('#depth').addEventListener('input', e => { S.depth = +e.target.value; S.ov.clear(); S.iso = null; afterVis(); });
+$('#depth').addEventListener('pointerdown', () => pushUndo());
+$('#ghostPeel').addEventListener('change', e => { S.ghostPeel = e.target.checked; afterVis(); });
+function renderTicks() { $('#layerticks').innerHTML = KB.LAYERS.map((n, i) => `<span class="${i === S.depth ? 'on' : ''}">${n}</span>`).join(''); }
+$$('#sliceSeg button').forEach(b => b.addEventListener('click', () => { S.slice = b.dataset.s; $$('#sliceSeg button').forEach(x => x.classList.toggle('on', x === b)); G.need = true; schedule(); }));
+$('#sliceMri').addEventListener('change', e => { S.sliceMri = e.target.checked; G.need = true; schedule(); });
+addEventListener('resize', () => { G.need = true; schedule(); MV.views.forEach(v => v.dirty = true); scheduleMV(); });
+addEventListener('keydown', e => {
+  if (e.target.matches('input,select,textarea')) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return; }
+  const s = S.sel;
+  if (e.key === 'Escape') select(null);
+  else if (s && e.key.toLowerCase() === 'h') setOv([s.key], 0);
+  else if (s && e.key.toLowerCase() === 'f') setOv([s.key], 1);
+  else if (s && e.key.toLowerCase() === 'i') isolate([s.key]);
+  else if (/^[1-6]$/.test(e.key)) { pushUndo(); S.depth = +e.key - 1; $('#depth').value = S.depth; S.ov.clear(); S.iso = null; afterVis(); }
+});
+
+// ---------------- MRI views ----------------
+const MV = { views: [], wl: [128, 255], raf: 0 };
+function setCross(p, fromSel) {
+  S.cross = [clamp(p[0], S.O[0], S.O[0] + S.dims[0] - 1), clamp(p[1], S.O[1], S.O[1] + S.dims[1] - 1), clamp(p[2], S.O[2], S.O[2] + S.dims[2] - 1)];
+  MV.views.forEach(v => v.dirty = true); scheduleMV(); G.need = true; schedule();
+}
+function tisAt(p) {
+  if (!S.tis) return 0;
+  const i = Math.round(p[0] - S.O[0]), j = Math.round(p[1] - S.O[1]), k = Math.round(p[2] - S.O[2]);
+  if (i < 0 || j < 0 || k < 0 || i >= S.dims[0] || j >= S.dims[1] || k >= S.dims[2]) return 0;
+  return S.tis[i + S.dims[0] * (j + S.dims[1] * k)];
+}
+function tissueName(t) { return t && S.plan ? S.plan.tissue[t] : ''; }
+function structAt(p) { const id = labAt(p) & 0x7fff; if (id) return S.byLab[id]; const t = tisAt(p); return t >= 5 ? S.byKey.get('bp:' + tissueName(t)) || null : null; }
+function nameAt(p) { const id = labAt(p) & 0x7fff; if (id) return S.byLab[id].full; const t = tisAt(p); if (t) return tissueName(t); return labAt(p) & 0x8000 ? 'Unlabelled tissue' : 'Outside the head'; }
+function labAt(p) {
+  const i = Math.round(p[0] - S.O[0]), j = Math.round(p[1] - S.O[1]), k = Math.round(p[2] - S.O[2]);
+  if (i < 0 || j < 0 || k < 0 || i >= S.dims[0] || j >= S.dims[1] || k >= S.dims[2]) return 0;
+  return S.lab[i + S.dims[0] * (j + S.dims[1] * k)];
+}
+function initMV() {
+  for (const el of $$('.mv')) {
+    const v = { el, plane: el.dataset.p, cv: el.querySelector('canvas'), hd: el.querySelector('.hd'), zoom: 1, pan: [0, 0, 0], dirty: true };
+    v.ctx = v.cv.getContext('2d'); MV.views.push(v);
+    el.querySelectorAll('.ctl button').forEach(b => b.addEventListener('click', () => { const z = b.dataset.z; if (z === 'max') { el.classList.toggle('max'); MV.views.forEach(x => x.dirty = true); } else v.zoom = clamp(v.zoom * (z === '+' ? 1.25 : 0.8), 0.6, 8); v.dirty = true; scheduleMV(); }));
+    mvEvents(v);
+  }
+}
+function mvBasis(v) { // returns fn(px,py)->world and inverse
+  const r = v.cv.getBoundingClientRect(), W = r.width, H = r.height, D = S.dims, O = S.O;
+  const span = v.plane === 'ax' ? Math.max(D[0], D[1]) : v.plane === 'cor' ? Math.max(D[0], D[2]) : Math.max(D[1], D[2]);
+  const mmpp = span / Math.min(W, H) / v.zoom * 1.02;
+  const cen = [O[0] + D[0] / 2 + v.pan[0], O[1] + D[1] / 2 + v.pan[1], O[2] + D[2] / 2 + v.pan[2]];
+  const c = S.cross;
+  const f = (px, py) => {
+    const a = (px - W / 2) * mmpp, b = (py - H / 2) * mmpp;
+    if (v.plane === 'ax') return [cen[0] - a, cen[1] - b, c[2]];
+    if (v.plane === 'cor') return [cen[0] - a, c[1], cen[2] - b];
+    return [c[0], cen[1] - a, cen[2] - b];
+  };
+  const inv = p => {
+    if (v.plane === 'ax') return [W / 2 + (cen[0] - p[0]) / mmpp, H / 2 + (cen[1] - p[1]) / mmpp];
+    if (v.plane === 'cor') return [W / 2 + (cen[0] - p[0]) / mmpp, H / 2 + (cen[2] - p[2]) / mmpp];
+    return [W / 2 + (cen[1] - p[1]) / mmpp, H / 2 + (cen[2] - p[2]) / mmpp];
+  };
+  return { f, inv, W, H, mmpp };
+}
+function scheduleMV() { if (!MV.raf) MV.raf = requestAnimationFrame(() => { MV.raf = 0; for (const v of MV.views) if (v.dirty) renderMV(v); }); }
+function renderMV(v) {
+  v.dirty = false; if (!S.t1 || $('#dock').classList.contains('off')) return;
+  const dpr = Math.min(devicePixelRatio || 1, 2), r = v.cv.getBoundingClientRect();
+  const W = Math.max(1, Math.round(r.width * dpr)), H = Math.max(1, Math.round(r.height * dpr));
+  if (v.cv.width !== W || v.cv.height !== H) { v.cv.width = W; v.cv.height = H; }
+  const B = mvBasis(v), img = v.ctx.createImageData(W, H), d = img.data, vol = S.contrast === 't2' ? S.t2 : S.t1, D = S.dims, O = S.O, NX = D[0], NXY = D[0] * D[1];
+  const lab = S.lab, la = S.labA, selId = S.sel && S.sel.lab ? S.sel.lab : -1, cols = S.labCol;
+  const wl0 = MV.wl[0], ww = MV.wl[1];
+  const ids = new Int32Array(W * H);
+  const p0 = B.f(0, 0), p1 = B.f(1, 0), p2 = B.f(0, 1), step = 1 / dpr;
+  const sx = sub(p1, p0), sy = sub(p2, p0);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const wx = p0[0] + (sx[0] * x + sy[0] * y) * step, wy = p0[1] + (sx[1] * x + sy[1] * y) * step, wz = p0[2] + (sx[2] * x + sy[2] * y) * step;
+    const fx = wx - O[0], fy = wy - O[1], fz = wz - O[2], o4 = (x + y * W) * 4;
+    if (fx < 0 || fy < 0 || fz < 0 || fx > D[0] - 1 || fy > D[1] - 1 || fz > D[2] - 1) { d[o4 + 3] = 255; ids[x + y * W] = -1; continue; }
+    // bilinear in-plane, nearest across
+    let val;
+    const i0 = Math.floor(fx), j0 = Math.floor(fy), k0 = Math.floor(fz);
+    if (v.plane === 'ax') { const k = Math.round(fz), tx = fx - i0, ty = fy - j0, o = Math.min(i0, NX - 2) + NX * Math.min(j0, D[1] - 2) + NXY * k; val = (vol[o] * (1 - tx) + vol[o + 1] * tx) * (1 - ty) + (vol[o + NX] * (1 - tx) + vol[o + NX + 1] * tx) * ty; }
+    else if (v.plane === 'cor') { const j = Math.round(fy), tx = fx - i0, tz = fz - k0, o = Math.min(i0, NX - 2) + NX * j + NXY * Math.min(k0, D[2] - 2); val = (vol[o] * (1 - tx) + vol[o + 1] * tx) * (1 - tz) + (vol[o + NXY] * (1 - tx) + vol[o + NXY + 1] * tx) * tz; }
+    else { const i = Math.round(fx), ty = fy - j0, tz = fz - k0, o = i + NX * Math.min(j0, D[1] - 2) + NXY * Math.min(k0, D[2] - 2); val = (vol[o] * (1 - ty) + vol[o + NX] * ty) * (1 - tz) + (vol[o + NXY] * (1 - ty) + vol[o + NXY + NX] * ty) * tz; }
+    let g = (val - wl0) / ww + 0.5; g = g < 0 ? 0 : g > 1 ? 255 : g * 255;
+    const li = lab[Math.round(fx) + NX * Math.round(fy) + NXY * Math.round(fz)] & 0x7fff; ids[x + y * W] = li;
+    let R = g, Gc = g, Bc = g;
+    if (li && la > 0) { const c = cols[li]; R = R * (1 - la) + c[0] * la; Gc = Gc * (1 - la) + c[1] * la; Bc = Bc * (1 - la) + c[2] * la; }
+    if (li === selId) { R = R * 0.55 + 255 * 0.45; Gc = Gc * 0.55 + 211 * 0.45; Bc = Bc * 0.55 + 77 * 0.45; }
+    d[o4] = R; d[o4 + 1] = Gc; d[o4 + 2] = Bc; d[o4 + 3] = 255;
+  }
+  if (selId > 0) for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = x + y * W; if (ids[i] === selId && (ids[i - 1] !== selId || ids[i + 1] !== selId || ids[i - W] !== selId || ids[i + W] !== selId)) { const o = i * 4; d[o] = 255; d[o + 1] = 211; d[o + 2] = 77; } }
+  v.ctx.putImageData(img, 0, 0);
+  // crosshair
+  const c = B.inv(S.cross).map(q => q * dpr), ctx = v.ctx;
+  ctx.lineWidth = Math.max(1, dpr * 0.8);
+  const colH = v.plane === 'ax' ? '#5fb3ff' : '#ff6a55', colV = v.plane === 'sag' ? '#5fb3ff' : '#f2c14e';
+  ctx.globalAlpha = 0.85; ctx.strokeStyle = colV; ctx.beginPath(); ctx.moveTo(c[0], 0); ctx.lineTo(c[0], c[1] - 8 * dpr); ctx.moveTo(c[0], c[1] + 8 * dpr); ctx.lineTo(c[0], H); ctx.stroke();
+  ctx.strokeStyle = colH; ctx.beginPath(); ctx.moveTo(0, c[1]); ctx.lineTo(c[0] - 8 * dpr, c[1]); ctx.moveTo(c[0] + 8 * dpr, c[1]); ctx.lineTo(W, c[1]); ctx.stroke(); ctx.globalAlpha = 1;
+  // trajectory
+  if (S.appr && S.appr.entry) {
+    const a = B.inv(S.appr.entry).map(q => q * dpr), b = B.inv(S.appr.target).map(q => q * dpr);
+    ctx.strokeStyle = 'rgba(64,235,200,.9)'; ctx.setLineDash([6 * dpr, 4 * dpr]); ctx.lineWidth = 1.6 * dpr; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = '#40ebc8'; ctx.beginPath(); ctx.arc(b[0], b[1], 3.5 * dpr, 0, 7); ctx.fill();
+    if (S.showAlt && S.appr.alt) { const c2 = B.inv(S.appr.alt.tip).map(q => q * dpr); ctx.strokeStyle = 'rgba(255,170,50,.95)'; ctx.setLineDash([3 * dpr, 3 * dpr]); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(c2[0], c2[1]); ctx.stroke(); ctx.setLineDash([]); }
+  }
+  // orientation letters
+  ctx.fillStyle = 'rgba(220,228,238,.75)'; ctx.font = `${12 * dpr}px Figtree, sans-serif`; ctx.textAlign = 'center';
+  const L = v.plane === 'ax' ? ['A', 'P', 'R', 'L'] : v.plane === 'cor' ? ['S', 'I', 'R', 'L'] : ['S', 'I', 'A', 'P'];
+  ctx.fillText(L[0], W / 2, 34 * dpr); ctx.fillText(L[1], W / 2, H - 10 * dpr); ctx.textAlign = 'left'; ctx.fillText(L[2], 6 * dpr, H / 2); ctx.textAlign = 'right'; ctx.fillText(L[3], W - 6 * dpr, H / 2);
+  const nm = { ax: 'Axial', cor: 'Coronal', sag: 'Sagittal' }[v.plane], val = { ax: 'z', cor: 'y', sag: 'x' }[v.plane], ci = { ax: 2, cor: 1, sag: 0 }[v.plane];
+  const hereName = (labAt(S.cross) & 0xffff) ? nameAt(S.cross) : '';
+  v.hd.innerHTML = `<b>${nm}</b> ${val} ${S.cross[ci] >= 0 ? '+' : '−'}${Math.abs(S.cross[ci]).toFixed(0)} mm` + (v.plane === 'ax' && hereName && S.tab !== 'quiz' ? `<br>${esc(hereName)}` : '');
+}
+function mvEvents(v) {
+  const c = v.cv; let drag = null; const pts = new Map();
+  c.addEventListener('contextmenu', e => e.preventDefault());
+  const toWorld = e => { const r = c.getBoundingClientRect(); return mvBasis(v).f(e.clientX - r.left, e.clientY - r.top); };
+  c.addEventListener('pointerdown', e => {
+    c.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
+    const wl = e.button === 2 || e.altKey, pan = e.shiftKey || e.button === 1;
+    drag = { x: e.clientX, y: e.clientY, wl, pan, w0: MV.wl.slice(), pan0: v.pan.slice(), moved: 0 };
+    if (pts.size === 2) { const [a, b] = [...pts.values()]; drag.pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: v.zoom }; }
+    if (!wl && !pan && pts.size === 1) mvClick(v, e, false);
+  });
+  c.addEventListener('pointermove', e => {
+    if (pts.has(e.pointerId)) pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (!drag) { const p = toWorld(e); c.title = S.tab !== 'quiz' && (labAt(p) & 0x8000 || labAt(p)) ? nameAt(p) : ''; return; }
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.moved = Math.max(drag.moved, Math.hypot(dx, dy));
+    if (drag.pinch && pts.size === 2) { const [a, b] = [...pts.values()]; v.zoom = clamp(drag.pinch.z * Math.hypot(a[0] - b[0], a[1] - b[1]) / drag.pinch.d, 0.6, 8); v.dirty = true; scheduleMV(); return; }
+    if (drag.wl) { MV.wl = [clamp(drag.w0[0] - dy * 0.8, 0, 255), clamp(drag.w0[1] + dx * 1.2, 10, 600)]; MV.views.forEach(x => x.dirty = true); scheduleMV(); if (S.slice !== 'off') { G.need = true; schedule(); } return; }
+    if (drag.pan) { const B = mvBasis(v), k = B.mmpp; const p = v.pan; const a = dx * k, b = dy * k; if (v.plane === 'ax') { v.pan = [drag.pan0[0] + a, drag.pan0[1] + b, drag.pan0[2] || 0]; } else if (v.plane === 'cor') { v.pan = [drag.pan0[0] + a, drag.pan0[1] || 0, (drag.pan0[2] || 0) + b]; } else { v.pan = [drag.pan0[0] || 0, drag.pan0[1] + a, (drag.pan0[2] || 0) + b]; } v.dirty = true; scheduleMV(); return; }
+    if (pts.size === 1) mvClick(v, e, true);
+  });
+  const end = e => { pts.delete(e.pointerId); if (drag && drag.moved < 4 && !drag.wl && !drag.pan && e.type === 'pointerup') mvClick(v, e, false, true); if (!pts.size) drag = null; };
+  c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end);
+  c.addEventListener('dblclick', () => { v.zoom = 1; v.pan = [0, 0, 0]; MV.wl = [128, 255]; MV.views.forEach(x => x.dirty = true); scheduleMV(); });
+  c.addEventListener('wheel', e => {
+    e.preventDefault();
+    if (e.ctrlKey || e.metaKey) { v.zoom = clamp(v.zoom * Math.exp(-e.deltaY * 0.004), 0.6, 8); v.dirty = true; scheduleMV(); return; }
+    const ax = { ax: 2, cor: 1, sag: 0 }[v.plane], p = S.cross.slice(); p[ax] += e.deltaY > 0 ? -1 : 1; setCross(p);
+  }, { passive: false });
+}
+function mvClick(v, e, dragging, final) {
+  const r = v.cv.getBoundingClientRect(), p = mvBasis(v).f(e.clientX - r.left, e.clientY - r.top);
+  setCross(p);
+  if (!final) return;
+  const s = structAt(p);
+  if (S.tab === 'quiz' && S.quiz.mode === 'find') { if (s) quizAnswer(s); return; }
+  if (S.tab === 'approach') return;
+  if (s) { s.anchor = null; S.sel = s; if (!mode(s)) ensureVisible(s); G.need = true; schedule(); renderSide(); MV.views.forEach(x => x.dirty = true); scheduleMV(); }
+}
+$$('#dockbar button[data-c]').forEach(b => b.addEventListener('click', () => { S.contrast = b.dataset.c; $$('#dockbar button[data-c]').forEach(x => x.classList.toggle('on', x === b)); MV.views.forEach(x => x.dirty = true); scheduleMV(); }));
+$$('#pv button').forEach(b => b.addEventListener('click', () => { $$('#pv button').forEach(x => x.classList.toggle('on', x === b)); $$('.mv').forEach(m => m.classList.toggle('show', m.dataset.p === b.dataset.pv)); MV.views.forEach(x => x.dirty = true); scheduleMV(); }));
+document.querySelector('.mv[data-p=ax]').classList.add('show');
+$('#labA').addEventListener('input', e => { S.labA = e.target.value / 100; MV.views.forEach(x => x.dirty = true); scheduleMV(); });
+$('#mriBtn').addEventListener('click', () => { const d = $('#dock'); d.classList.toggle('off'); $('#mriBtn').classList.toggle('on', !d.classList.contains('off')); G.need = true; schedule(); MV.views.forEach(x => x.dirty = true); scheduleMV(); });
+
+// ---------------- side panel ----------------
+$$('#tabs button').forEach(b => b.addEventListener('click', () => setTab(b.dataset.t)));
+function setTab(t) {
+  S.tab = t; $$('#tabs button').forEach(x => x.classList.toggle('on', x.dataset.t === t));
+  if (t !== 'approach') { G.key = null; G.tube = null; G.tube2 = null; S.appr = null; S.showAlt = false; }
+  if (t !== 'quiz') S.quiz.cur = null;
+  renderSide(); G.need = true; schedule(); MV.views.forEach(x => x.dirty = true); scheduleMV();
+}
+$('#q').addEventListener('input', e => { S.query = e.target.value.trim().toLowerCase(); if (S.tab !== 'anatomy') setTab('anatomy'); else renderTree(); });
+$('#q').addEventListener('keydown', e => { if (e.key === 'Enter') { const m = matches()[0]; if (m) { select(m); focusOn(m); ensureVisible(m); } } });
+$('#helpBtn').addEventListener('click', () => $('#help').showModal());
+function matches() { const q = S.query; if (!q) return []; return S.structs.filter(s => s.full.toLowerCase().includes(q) || (s.raw || '').toLowerCase().includes(q)).sort((a, b) => a.full.length - b.full.length); }
+function ensureVisible(s) { if (!mode(s)) { pushUndo(); S.ov.set(s.key, 2); afterVis(); } }
+function sysChip(s) { const r = KB.SYS[SYSI[s.sys]]; const c = s.nat.map(x => Math.round(x * 255)); return `<span class="chip"><i style="background:rgb(${c})"></i>${esc(r[1])}</span>`; }
+function renderSide() {
+  const el = $('#side');
+  if (S.tab === 'anatomy') {
+    el.innerHTML = `<div id="selcard"></div><h3>Systems</h3><div id="tree"></div>`;
+    renderSel(); renderTree();
+  } else if (S.tab === 'approach') renderApproaches();
+  else renderQuiz();
+}
+function renderSel() {
+  const el = $('#selcard'); if (!el) return; const s = S.sel;
+  if (!s) { el.innerHTML = `<div class="card"><h2>Pick a structure</h2><p class="note">Click anything in 3D or on the MRI, or search above. Peel layers with the slider; the MRI follows every click.</p><p class="note">${S.structs.length} structures · real 3T MRI of one volunteer.</p></div>`; return; }
+  const [desc, pearl, def] = s.info, srcNote = s.src === 'bp3d' ? 'BodyParts3D model fitted to this head (expect 2–3 mm misfit).' : s.src === 'head' ? 'Built from the MRI head outline.' : 'Segmented on this MRI (SPL/PNL atlas).';
+  const vol = s.vox ? `${(s.vox / 1000).toFixed(s.vox < 1000 ? 2 : 1)} cm³ · ` : '';
+  const q = encodeURIComponent(s.name.replace(/\s*\(.*?\)\s*/g, ' ').replace(/,.*$/, '').trim());
+  el.innerHTML = `<div class="card"><h2>${esc(s.name)}</h2>
+    <div class="chips">${s.side ? `<span class="chip">${s.side === 'L' ? 'Left' : 'Right'}</span>` : ''}${sysChip(s)}</div>
+    <div class="acts"><button id="aFocus">Focus</button><button id="aHide">Hide</button><button id="aFade">Fade</button><button id="aIso">Isolate</button>${s.lab ? '<button id="aMri">Centre MRI</button>' : ''}</div>
+    ${desc ? `<p>${esc(desc)}</p>` : ''}${pearl ? `<p class="pearl">${esc(pearl)}</p>` : ''}${def ? `<p class="def">If injured: ${esc(def)}</p>` : ''}
+    <p class="note mono">${vol}x ${fmt(s.c[0])} · y ${fmt(s.c[1])} · z ${fmt(s.c[2])} mm from the anterior commissure</p>
+    <p class="note">${srcNote} <a href="https://radiopaedia.org/search?lang=us&scope=articles&q=${q}" target="_blank" rel="noopener">Look up on Radiopaedia</a></p></div>`;
+  $('#aFocus').onclick = () => { ensureVisible(s); focusOn(s); };
+  $('#aHide').onclick = () => setOv([s.key], 0); $('#aFade').onclick = () => setOv([s.key], 1); $('#aIso').onclick = () => { isolate([s.key]); focusOn(s); };
+  if (s.lab) $('#aMri').onclick = () => setCross(s.c);
+}
+const fmt = v => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(0);
+function renderTree() {
+  renderSel(); const el = $('#tree'); if (!el) return;
+  const q = S.query, ms = q ? new Set(matches().map(s => s.key)) : null;
+  const VN = ['Hidden', 'Faded', 'Shown'];
+  el.innerHTML = KB.SYS.map(([k, name]) => {
+    let list = S.structs.filter(s => s.sys === k && s.mesh); if (ms) list = list.filter(s => ms.has(s.key)); if (!list.length) return '';
+    list.sort((a, b) => a.name.localeCompare(b.name) || a.side.localeCompare(b.side));
+    const modes = list.map(mode), allM = modes.every(m => m === modes[0]) ? modes[0] : -1;
+    const open = q || S.open.has(k) || (S.sel && S.sel.sys === k);
+    const c = KB.SYS[SYSI[k]][3];
+    return `<div class="sys ${open ? 'open' : ''}" data-s="${k}"><div class="sysrow"><i class="sw" style="background:rgb(${c})"></i><button class="nm">${esc(name)} <span class="ct">${list.length}</span></button><button class="vis" data-sv="${k}">${allM < 0 ? 'Mixed' : VN[allM]}</button></div>
+      <div class="items">${open ? list.map(s => `<div class="it ${S.sel === s ? 'sel' : ''}" data-k="${esc(s.key)}"><span class="sd">${s.side}</span><button class="n">${esc(s.name)}</button><button class="e ${mode(s) ? '' : 'h'}" title="Show / fade / hide">${['hide', 'fade', 'show'][mode(s)]}</button></div>`).join('') : ''}</div></div>`;
+  }).join('') || '<p class="note">No match.</p>';
+  el.querySelectorAll('.sys .nm').forEach(b => b.onclick = () => { const k = b.closest('.sys').dataset.s; S.open.has(k) ? S.open.delete(k) : S.open.add(k); renderTree(); });
+  el.querySelectorAll('.vis').forEach(b => b.onclick = () => { const k = b.dataset.sv, list = S.structs.filter(s => s.sys === k); const m = mode(list[0]); const next = m === 2 ? 1 : m === 1 ? 0 : 2; setOv(list.map(s => s.key), next); });
+  el.querySelectorAll('.it').forEach(r => { const s = S.byKey.get(isNaN(r.dataset.k) ? r.dataset.k : +r.dataset.k) || S.byKey.get(r.dataset.k);
+    r.querySelector('.n').onclick = () => { ensureVisible(s); select(s); focusOn(s, true); };
+    r.querySelector('.e').onclick = () => { const m = mode(s); setOv([s.key], m === 2 ? 1 : m === 1 ? 0 : 2); }; });
+}
+
+// ---------------- approaches ----------------
+const mean = P => mul(P.reduce((a, p) => add(a, p), [0, 0, 0]), 1 / Math.max(1, P.length));
+function pathSegs(entry, target) {
+  const L = len(sub(target, entry)), din = norm(sub(target, entry)), segs = [];
+  for (let t = 0; t <= L; t += 0.5) {
+    const q = add(entry, mul(din, t)), id = labAt(q) & 0x7fff, nm = nameAt(q);
+    const last = segs[segs.length - 1]; if (last && last.nm === nm) last.to = t; else segs.push({ nm, from: t, to: t, id });
+  }
+  // fold sub-millimetre flickers into their neighbours
+  const out = [];
+  for (const g of segs) { const last = out[out.length - 1]; if (last && (g.to - g.from < 0.6 && !g.id)) { last.to = g.to; continue; } if (last && last.nm === g.nm) { last.to = g.to; continue; } out.push({ ...g }); }
+  return out;
+}
+function computeApproach(a) {
+  const P = S.plan && S.plan.approaches[a.id]; if (!P) return null;
+  const entry = P.entry, target = P.target, din = norm(sub(target, entry)), d = mul(din, -1), L = len(sub(target, entry));
+  const near = [];
+  for (const s of S.structs) if (s.sys === 'artery' && s.mesh) {
+    const p = s.mesh.pos; let best = 1e9, at = 0;
+    for (let i = 0; i < p.length; i += 6) { const q = [p[i], p[i + 1], p[i + 2]], w = sub(q, entry), t = clamp(dot(w, din), 0, L), dd = len(sub(w, mul(din, t))); if (dd < best) { best = dd; at = t; } }
+    if (best < 5) near.push([best, s, at]);
+  }
+  near.sort((x, y) => x[0] - y[0]);
+  return { ...a, ...P, target, entry, d, din, L, segs: pathSegs(entry, target), near };
+}
+function renderApproaches() {
+  const el = $('#side'), a = S.appr;
+  if (!a) {
+    el.innerHTML = `<h2>Neurosurgical approaches</h2><p class="note">Each one is planned on this real head: the target is taken from the labelled anatomy, the entry is where the planned direction meets the scalp, and the corridor lists every structure the trajectory crosses.</p>` +
+      KB.APPROACHES.map(x => `<div class="card" style="cursor:pointer" data-a="${x.id}"><b>${esc(x.name)}</b><p class="note">${esc(x.indication)}</p></div>`).join('');
+    el.querySelectorAll('[data-a]').forEach(c => c.onclick = () => openApproach(c.dataset.a));
+    return;
+  }
+  const tipAt = t => { const tt = Math.min(t, a.L - 1); return a.segs.find(s => tt >= s.from && tt <= s.to + 0.5); };
+  const atT = S.apprDepth, at = tipAt(atT);
+  el.innerHTML = `<button id="back">← All approaches</button><h2 style="margin-top:12px">${esc(a.name)}</h2>
+   <p class="note">${esc(a.indication)}</p>
+   <div class="card"><b>How it is planned on this head</b><p style="margin:6px 0 8px">${esc(a.how)}</p>
+     <div class="checks">${a.checks.map(c => `<div class="ck ${c.ok ? 'ok' : 'no'}"><span class="mk">${c.ok ? '✓' : '!'}</span><span>${esc(c.label)}<br><small>${esc(String(c.value))}${typeof c.value === 'number' ? '' : ''} · expected ${esc(c.expect)}</small></span></div>`).join('')}</div>
+     ${a.alt ? `<div class="acts"><button id="altBtn" class="${S.showAlt ? 'on' : ''}">${S.showAlt ? 'Hide' : 'Show'} ${esc(a.alt.name.toLowerCase())}</button></div><p class="note">${esc(a.alt.note)}</p>` : ''}
+     <p class="note">Landmarks are measured on this head: skull points from the fitted skull (±3 mm), brain points from the MRI labels. ${S.showLm ? '' : ''}<button id="lmBtn" class="linkish">${S.showLm ? 'Hide' : 'Show'} landmarks</button></p></div>
+   <div class="card"><b>Trajectory</b> <span class="mono">${a.L.toFixed(0)} mm</span> from scalp to target.
+     <div class="acts"><button id="sv">Surgeon's view</button><button id="ov">Overview</button><button id="kh" class="${S.keyhole ? 'on' : ''}">Show opening</button></div>
+     <label class="note" style="display:block;margin-top:6px">Probe depth <span class="mono" id="pd">${atT.toFixed(0)} mm</span></label>
+     <input type="range" id="probe" min="0" max="${a.L.toFixed(1)}" step="0.5" value="${atT}" style="width:100%;accent-color:#40ebc8">
+     <p style="margin:4px 0 0">Tip is in: <b id="tipIn">${esc(at ? at.nm : '—')}</b></p></div>
+   <h3>Structures along the path</h3><div class="path">${a.segs.map((s, i) => `<div class="seg ${at === s ? 'at' : ''}" data-i="${i}"><span class="mono">${s.from.toFixed(0)} mm</span><span>${esc(s.nm)}</span><span class="bar" style="width:${Math.max(4, (s.to - s.from) * 1.6)}px"></span></div>`).join('')}</div>
+   ${a.near.length ? `<h3>Arteries within 5 mm of the line</h3>${a.near.slice(0, 6).map(([d, s, t]) => `<p class="warn">${d.toFixed(1)} mm from the line at ${t.toFixed(0)} mm depth — ${esc(s.full)}</p>`).join('')}` : ''}
+   <h3>Position</h3><p>${esc(a.position)}</p><h3>Steps</h3><ol class="steps">${a.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>
+   <h3>At risk</h3><div class="chips">${a.risk.map(r => { const s = S.structs.find(x => x.full.toLowerCase().includes(r.toLowerCase())); return s ? `<button class="chip" data-k="${esc(s.key)}">${esc(r)}</button>` : `<span class="chip">${esc(r)}</span>`; }).join('')}</div>
+   <p class="pearl">${esc(a.pearl)}</p>`;
+  $('#back').onclick = () => { S.appr = null; G.key = null; G.tube = null; G.tube2 = null; S.showAlt = false; renderSide(); G.need = true; schedule(); MV.views.forEach(x => x.dirty = true); scheduleMV(); };
+  $('#sv').onclick = () => surgeonView(); $('#ov').onclick = overview;
+  if ($('#altBtn')) $('#altBtn').onclick = () => { S.showAlt = !S.showAlt; G.tube2 = S.showAlt ? buildTube(a.entry, a.alt.tip, 0.8) : null; renderApproaches(); G.need = true; schedule(); MV.views.forEach(x => x.dirty = true); scheduleMV(); };
+  $('#lmBtn').onclick = () => { S.showLm = !S.showLm; renderApproaches(); schedule(); };
+  $('#kh').onclick = () => { S.keyhole = !S.keyhole; $('#kh').classList.toggle('on', S.keyhole); G.need = true; schedule(); };
+  $('#probe').oninput = e => { S.apprDepth = +e.target.value; setCross(add(a.entry, mul(a.din, S.apprDepth))); const at = tipAt(S.apprDepth); $('#tipIn').textContent = at ? at.nm : '—'; $('#pd').textContent = S.apprDepth.toFixed(0) + ' mm'; el.querySelectorAll('.seg').forEach((r, i) => r.classList.toggle('at', a.segs[i] === at)); };
+  el.querySelectorAll('.seg').forEach(r => r.onclick = () => { const s = a.segs[+r.dataset.i]; S.apprDepth = (s.from + s.to) / 2; $('#probe').value = S.apprDepth; $('#probe').oninput({ target: $('#probe') }); });
+  el.querySelectorAll('button.chip[data-k]').forEach(b => b.onclick = () => { const s = S.byKey.get(isNaN(b.dataset.k) ? b.dataset.k : +b.dataset.k); if (s) { ensureVisible(s); S.sel = s; G.need = true; schedule(); toast(s.full); } });
+}
+function openApproach(id) {
+  const a = computeApproach(KB.APPROACHES.find(x => x.id === id)); if (!a) { toast('Could not place this target on the atlas'); return; }
+  S.appr = a; S.apprDepth = a.L; S.sel = null; S.showAlt = false; G.tube2 = null; S.showLm = true;
+  G.tube = buildTube(a.entry, a.target, 0.9);
+  G.key = { p: a.entry, d: a.din, r: a.r, len: a.L, kind: a.kind };
+  setCross(a.target); renderSide();
+  pushUndo(); S.ov.clear(); S.iso = null; S.depth = 2; $('#depth').value = 2; afterVis();
+  overview();
+}
+function overview() {
+  const a = S.appr; if (!a) return; const side = norm(cross(a.d, [0, 0, 1])); let v = len(side) < 0.1 ? [1, 0, 0] : side; if (a.entry[0] * v[0] < 0) v = mul(v, -1); const dv = norm(add(v, mul(a.d, 0.5)));
+  animCam({ t: mean([a.entry, a.target]), yaw: Math.atan2(dv[0], dv[1]), pitch: Math.asin(clamp(dv[2], -1, 1)) * 0.6 + 0.15, dist: 400 });
+}
+function surgeonView() {
+  const a = S.appr; if (!a) return; const d = a.d;
+  animCam({ t: a.target, yaw: Math.atan2(d[0], d[1]), pitch: Math.asin(clamp(d[2], -1, 1)), dist: a.L + 170 });
+}
+
+// ---------------- quiz ----------------
+function renderQuiz() {
+  const el = $('#side'), Q = S.quiz;
+  el.innerHTML = `<h2>Anatomy quiz</h2>
+   <div class="seg2" id="qm"><button data-m="name" class="${Q.mode === 'name' ? 'on' : ''}">Name it</button><button data-m="find" class="${Q.mode === 'find' ? 'on' : ''}">Find it</button></div>
+   <div class="chips" style="margin-top:10px" id="qp">${KB.QUIZ.map(([k, n]) => `<button class="chip" style="${Q.pool === k ? 'border-color:var(--acc);color:var(--ink)' : ''}" data-p="${k}">${esc(n)}</button>`).join('')}</div>
+   <div class="stats"><div><span class="big">${Q.score}/${Q.n}</span><small>Score</small></div><div><span class="big">${Q.streak}</span><small>Streak</small></div><div><span class="big">${Q.best}</span><small>Best streak</small></div></div>
+   <div class="card" id="qcard"></div>`;
+  el.querySelectorAll('#qm button').forEach(b => b.onclick = () => { Q.mode = b.dataset.m; Q.cur = null; renderQuiz(); nextQ(); });
+  el.querySelectorAll('#qp button').forEach(b => b.onclick = () => { Q.pool = b.dataset.p; Q.cur = null; renderQuiz(); nextQ(); });
+  if (!Q.cur) nextQ(); else renderQCard();
+}
+function pool() { const f = KB.QUIZ.find(x => x[0] === S.quiz.pool)[2]; return S.structs.filter(s => s.mesh && f(s) && (s.vox == null || s.vox > 120) && s.sys !== 'skin' && !/unsegmented|^part of/i.test(s.raw || '')); }
+function nextQ() {
+  const Q = S.quiz, P = pool(); if (!P.length) return;
+  Q.cur = P[Math.floor(Math.random() * P.length)]; Q.answered = false;
+  const same = P.filter(s => s.name !== Q.cur.name && s.sys === Q.cur.sys), other = P.filter(s => s.name !== Q.cur.name);
+  const names = new Set([Q.cur.name]); const src = same.length >= 3 ? same : other;
+  while (names.size < 4 && names.size < src.length + 1) names.add(src[Math.floor(Math.random() * src.length)].name);
+  Q.opts = [...names].sort(() => Math.random() - 0.5);
+  if (Q.mode === 'name') { pushUndo(); S.ov.clear(); S.iso = null; S.depth = Math.min(Q.cur.layer, 5); $('#depth').value = S.depth; S.ov.set(Q.cur.key, 2); afterVis(); aimAt(Q.cur); setCross(Q.cur.c); }
+  S.sel = null; renderQCard(); G.need = true; schedule();
+}
+function renderQCard() {
+  const Q = S.quiz, el = $('#qcard'); if (!el || !Q.cur) return; const s = Q.cur;
+  if (Q.mode === 'name') {
+    el.innerHTML = `<p class="note">Name the highlighted structure (glowing in 3D, at the MRI crosshair).</p><div class="opts">${Q.opts.map(n => `<button data-n="${esc(n)}" class="${Q.answered ? (n === s.name ? 'ok' : (n === Q.pick ? 'no' : '')) : ''}">${esc(n)}</button>`).join('')}</div>${Q.answered ? fb() : ''}`;
+    el.querySelectorAll('.opts button').forEach(b => b.onclick = () => { if (Q.answered) return; Q.pick = b.dataset.n; score(Q.pick === s.name); renderQuiz(); });
+  } else {
+    el.innerHTML = `<p class="note">Click it in 3D or on any MRI view.</p><h2>${esc(s.full)}</h2>${Q.answered ? fb() : ''}`;
+  }
+  const nb = el.querySelector('#nq'); if (nb) nb.onclick = () => nextQ();
+  function fb() { const [d] = s.info; return `<p>${Q.lastOk ? '<b style="color:var(--ok)">Correct.</b>' : `<b style="color:var(--bad)">Not quite.</b> ${Q.mode === 'find' && Q.clicked ? 'You clicked ' + esc(Q.clicked) + '. ' : ''}It is the <b>${esc(s.full)}</b>.`}</p>${d ? `<p class="note">${esc(d)}</p>` : ''}<button id="nq" class="on">Next question</button>`; }
+}
+function score(ok) { const Q = S.quiz; Q.answered = true; Q.lastOk = ok; Q.n++; if (ok) { Q.score++; Q.streak++; if (Q.streak > Q.best) { Q.best = Q.streak; saveQ(); } } else Q.streak = 0; }
+function quizAnswer(s) {
+  const Q = S.quiz; if (Q.answered || !Q.cur) return;
+  const ok = s === Q.cur || (s.name === Q.cur.name && s.side === Q.cur.side); Q.clicked = s.full; score(ok);
+  S.sel = Q.cur; ensureVisible(Q.cur); focusOn(Q.cur, true); setCross(Q.cur.c); renderQuiz();
+}
+
+// ---------------- boot ----------------
+async function boot() {
+  try {
+    showProg('Loading the atlas');
+    const atlas = await (await fetch('data/atlas.json')).json();
+    S.dims = atlas.dims; S.O = atlas.origin;
+    S.labCol = [[0, 0, 0]]; atlas.labels.forEach(L => S.labCol[L.id] = L.rgb);
+    // SPL structures
+    for (const L of atlas.labels) {
+      const pr = KB.pretty(L.name), cls = KB.spl(L.v, L.name);
+      const s = addStruct({ key: L.id, lab: L.id, v: L.v, raw: L.name, name: pr.base, side: pr.side, sys: cls.sys, lobe: cls.lobe, layer: cls.layer, rgb: L.rgb, src: 'spl' });
+      S.byLab[L.id] = s;
+    }
+    addStruct({ key: 'head', name: 'Skin of head and neck', side: '', sys: 'skin', src: 'head', raw: 'skin' });
+    const plan = atlas.labels.map(L => ({ key: L.id, ids: [L.id], step: (L.v === 2 || L.v === 41 || (L.v >= 4000 && !(L.v >= 4011 && L.v <= 4028))) ? 2 : 1 }));
+    plan.push({ key: 'head', head: true, step: 2 });
+    prog.meshTotal = plan.length + 1;
+    const w = newWorker(), w2 = newWorker();
+    const labBuf = await fetchBuf('data/lab.png');
+    const labReady = new Promise((res, rej) => {
+      w.onmessage = e => {
+        const m = e.data;
+        if (m.cmd === 'lab') { S.lab = new Uint16Array(m.lab); res(); }
+        else if (m.cmd === 'stats') { S.bb = new Int32Array(m.bb); const cnt = new Int32Array(m.cnt); for (const s of S.structs) if (s.lab) s.vox = cnt[s.lab]; }
+        else if (m.cmd === 'mesh') { gotMesh(m); prog.meshes = m.done; showProg(`Building surfaces · ${m.done} of ${m.total}`); building(m.done, m.total); }
+        else if (m.cmd === 'done') { prog.meshes = prog.meshTotal; building(1, 1); if (S.tab === 'anatomy') renderTree(); else if (S.tab === 'quiz' && !S.quiz.cur) renderQuiz(); }
+        else if (m.cmd === 'error') rej(new Error(m.msg));
+      };
+    });
+    w.postMessage({ cmd: 'mesh', buf: labBuf, dims: S.dims, origin: S.O, nIds: atlas.labels.length, plan }, [labBuf]);
+    const [bpj, planJ, bpBuf, t1b, t2b, tisb] = await Promise.all([fetch('data/bp3d.json').then(r => r.json()), fetch('data/plan.json').then(r => r.json()), fetchBuf('data/bp3d.png'), fetchBuf('data/t1.png'), fetchBuf('data/t2.png'), fetchBuf('data/tis.png')]);
+    const [bp, t1, t2, tis] = await Promise.all([decodeIn(w2, bpBuf, 'bp'), decodeIn(w2, t1b, 't1'), decodeIn(w2, t2b, 't2'), decodeIn(w2, tisb, 'tis')]);
+    S.plan = planJ; S.tis = tis; S.LM = {}; planJ.landmarks.forEach(l => S.LM[l.key] = l);
+    w2.terminate();
+    S.t1 = t1; S.t2 = t2;
+    loadBP3D(bpj, bp);
+    await labReady;
+    upload3D();
+    S.loaded = true; finish();
+  } catch (err) { console.error(err); lmsg.textContent = 'Could not load: ' + err.message; }
+}
+function building(a, b) { const el = $('#tip2'); if (!el) return; el.style.display = a < b ? 'block' : 'none'; el.textContent = `Building 3D surfaces · ${a} of ${b}`; }
+let finished = 0;
+function finish() { if (++finished < 1) return; $('#load').style.display = 'none'; renderSide(); renderTicks(); initDone(); }
+function gotMesh(m) {
+  const s = S.byKey.get(m.key); if (!s) return;
+  const pos = new Float32Array(m.pos), nrm = new Float32Array(m.nrm), ao = new Uint8Array(m.ao), idx = new Uint32Array(m.idx);
+  s.mesh = mkMesh(pos, nrm, ao, idx); bounds(s);
+  G.need = true; schedule();
+}
+function bounds(s) {
+  const p = s.mesh.pos, b = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; let cx = 0, cy = 0, cz = 0;
+  for (let i = 0; i < p.length; i += 3) { const x = p[i], y = p[i + 1], z = p[i + 2]; cx += x; cy += y; cz += z; if (x < b[0]) b[0] = x; if (y < b[1]) b[1] = y; if (z < b[2]) b[2] = z; if (x > b[3]) b[3] = x; if (y > b[4]) b[4] = y; if (z > b[5]) b[5] = z; }
+  const n = p.length / 3; s.bb = b; s.c = [cx / n, cy / n, cz / n];
+}
+function loadBP3D(j, bytes) {
+  const buf = bytes.buffer;
+  for (const m of j.meshes) {
+    const q = new Uint16Array(buf, bytes.byteOffset + m.o, m.nv * 3), pos = new Float32Array(m.nv * 3);
+    for (let i = 0; i < q.length; i++) pos[i] = j.lo[i % 3] + q[i] * j.sc[i % 3];
+    const io = m.o + m.nv * 6, idx = m.u32 ? new Uint32Array(buf.slice(bytes.byteOffset + io, bytes.byteOffset + io + m.nt * 12)) : new Uint16Array(buf.slice(bytes.byteOffset + io, bytes.byteOffset + io + m.nt * 6));
+    const raw = m.name; let side = /^left /i.test(raw) ? 'L' : /^right /i.test(raw) ? 'R' : ''; if (!side) side = / left /i.test(raw) ? 'L' : / right /i.test(raw) ? 'R' : '';
+    let name = raw.replace(/\b(left|right) /gi, '').trim(); name = name.charAt(0).toUpperCase() + name.slice(1);
+    const sys = { bone: 'bone', teeth: 'bone', artery: 'artery', nerve: 'nerve', dura: 'dura', eye: 'eye' }[m.g];
+    const s = addStruct({ key: 'bp:' + raw, name, side, sys, src: 'bp3d', raw });
+    if (m.g === 'dura') s.defGhost = true, s.ghostA = 0.35;
+    s.pend = { pos, idx };
+  }
+}
+function upload3D() {
+  for (const s of S.structs) if (s.pend) { const { pos, idx } = s.pend; s.mesh = mkMesh(pos, vertexNormals(pos, idx), new Uint8Array(pos.length / 3), idx); bounds(s); s.pend = null; }
+  // MRI volume texture for the 3D slice
+  G.volTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_3D, G.volTex);
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  gl.texImage3D(gl.TEXTURE_3D, 0, gl.R8, S.dims[0], S.dims[1], S.dims[2], 0, gl.RED, gl.UNSIGNED_BYTE, S.t1);
+  gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  for (const p of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) gl.texParameteri(gl.TEXTURE_3D, p, gl.CLAMP_TO_EDGE);
+  G.need = true; schedule();
+}
+function initDone() {
+  initMV(); const ac = [0, 0, 0]; setCross(ac);
+  window.NA = { S, G, KB };
+}
+renderTicks(); resize(); if (cv.getBoundingClientRect().width < 520) G.cam.dist = 330; boot();
+}
