@@ -62,15 +62,19 @@ def name_at(p):
     return TIS[t] if t else ('unlabelled' if inside(HEAD, p) else 'outside')
 
 
+def sample(entry, target, step=0.5):
+    """Atlas value and tissue class at every step of a straight line."""
+    entry, target = np.asarray(entry, float), np.asarray(target, float); L = np.linalg.norm(target - entry); t = np.arange(0, L + 1e-6, step); q = entry + np.outer(t, (target - entry) / L)
+    i = np.round(q - O).astype(int); g = ((i >= 0) & (i < [NX, NY, NZ])).all(1); i = np.where(g[:, None], i, 0)
+    return t, np.where(g, LAB[i[:, 2], i[:, 1], i[:, 0]], 0).astype(int), np.where(g, tis[i[:, 2], i[:, 1], i[:, 0]], 0).astype(int), g & HEAD[i[:, 2], i[:, 1], i[:, 0]], q
+
+
 def segments(entry, target, step=0.5):
-    L = np.linalg.norm(target - entry); d = (target - entry) / L
-    segs = []
-    for t in np.arange(0, L + 1e-6, step):
-        q = entry + d * t; n = name_at(q)
-        if segs and segs[-1][0] == n:
-            segs[-1][2] = t
-        else:
-            segs.append([n, t, t, lab_at(q)])
+    t, lab, ti, hd, _ = sample(entry, target, step); key = np.where(lab > 0, lab, np.where(ti > 0, -ti, np.where(hd, -900, -901))); segs = []
+    for a in np.r_[0, 1 + np.where(np.diff(key))[0]]:
+        k = key[a]; segs.append([V2NAME[k] if k > 0 else TIS[-k] if k > -900 else 'unlabelled' if k == -900 else 'outside', t[a], t[a], max(k, 0)])
+    ends = np.r_[np.where(np.diff(key))[0], len(key) - 1]
+    for g, e in zip(segs, ends): g[2] = t[e]
     return segs
 
 
@@ -146,10 +150,9 @@ torcula = lm('torcula', 'Torcula (confluence of sinuses)', TORC, 'traced on this
 m = occ[(np.abs(occ[:, 0]) < 3) & (np.abs(occ[:, 2] - (torc_low - 10)) < 3)]
 inion_b = m[np.argmin(m[:, 1])]
 inion = lm('inion', 'Inion (on scalp)', skin(inion_b, [0, -1, 0]), '1 cm below the lower edge of the torcula')
-m = occ[(np.abs(occ[:, 0] + 2) < 2.5) & (occ[:, 2] < -45) & (occ[:, 1] > -80)]
-m = m[np.argsort(m[:, 1])]; gaps = np.diff(m[:, 1]); g = np.argmax(gaps)
-opis = lm('opisthion', 'Opisthion', m[g], 'posterior rim of foramen magnum')
-lm('basion', 'Basion', m[g + 1], 'anterior rim of foramen magnum')
+# foramen magnum read on the midsagittal T1 (the fitted skull was 10 mm too high at the front rim)
+opis = lm('opisthion', 'Opisthion', np.array([-3., -55.5, -73.]), 'posterior rim of the foramen magnum, read on the T1')
+basion = lm('basion', 'Basion', np.array([-2., -16.5, -63.]), 'lower tip of the clivus, read on the T1')
 for s, sg in [('Left', -1), ('Right', 1)]:
     S = s[0]
     a = near(near(par[s], tem[s], 4), occ, 4)
@@ -177,9 +180,10 @@ for s, sg in [('Left', -1), ('Right', 1)]:
 AC = voxels([142]).mean(0)
 aq = voxels([NAME2V['cerebral aqueduct']]); top = aq[np.argsort(-(aq[:, 2] + 0.4 * aq[:, 1]))[:8]].mean(0)
 best, PC = -1, None
-for x in np.arange(-1.5, 2.6, 1):
+v3x = voxels([NAME2V['third ventricle']]); v3x = v3x[np.abs(v3x[:, 1] + 27) < 2][:, 0].mean()      # the midline here is the back of the third ventricle
+for x in (v3x - .4, v3x, v3x + .4):
     for y in np.arange(top[1] - 3, top[1] + 4, 1):
-        for z in np.arange(top[2], top[2] + 6, 1):
+        for z in np.arange(top[2], top[2] + 2.1, 1):
             i = idx([x, y, z]); v = T1[i[2], i[1], i[0]]
             if v > best: best, PC = v, np.array([x, y, z])
 lm('AC', 'Anterior commissure', AC, 'atlas label')
@@ -187,6 +191,12 @@ lm('PC', 'Posterior commissure', PC, f'brightest T1 voxel just above the aqueduc
 acpc = np.linalg.norm(AC - PC); MCP = (AC + PC) / 2
 say(f'  AC–PC length {acpc:.1f} mm (normal 23–28)')
 ey = unit(AC - PC); ez = unit(np.array([0, 0, 1]) - ey * ey[2]); ex = np.cross(ey, ez)
+def interior(m_pts, sel):
+    """The point deepest inside a structure (in its CSF, not on its wall), among the voxels allowed by sel."""
+    m = np.zeros(LAB.shape, bool); i = idx(m_pts); m[i[:, 2], i[:, 1], i[:, 0]] = True; e = ndimage.gaussian_filter(ndimage.distance_transform_edt(m), .6)[i[:, 2], i[:, 1], i[:, 0]]; e = np.where(sel(m_pts), e, -1); return m_pts[np.argmax(e)]
+def csf(m_pts, sel):
+    """Brightest T2 point (real CSF, not a collapsed or mislabelled part) inside a ventricle label."""
+    q = m_pts[sel(m_pts)]; i = idx(q); return q[np.argmax(ndimage.gaussian_filter(T2.astype(float), .6)[i[:, 2], i[:, 1], i[:, 0]])]
 acpc_pt = lambda x, y, z: MCP + ex * x + ey * y + ez * z
 lm('MCP', 'Mid-commissural point', MCP)
 # Foramen of Monro read on the T2: lateral-ventricle CSF joins the third ventricle just behind the AC and fornix columns
@@ -335,25 +345,28 @@ else:
 lvt = cKDTree(voxels([43]))
 miss = min(lvt.query(kocher + aim * t)[0] for t in np.arange(0, 80, 0.5))
 tip_c = kocher + aim * 70
-tgt = fom
+fh_all = voxels([43]); tgt = interior(fh_all, lambda q: (q[:, 1] > fom[1] + 4) & (q[:, 1] < fom[1] + 11))      # CSF of the frontal horn, in front of the foramen
 dtraj = unit(tgt - kocher)
 check(ck, 'Planned line: angle to the skull surface normal (°)', 180 - deg(dtraj, outward_normal(kocher)), 0, 20)
 sg = segments(kocher, tgt)
 dv = next((a for n, a, b, v in sg if IS_VENT(v)), None)
 check(ck, 'Planned line: depth to the ventricle (mm)', dv or 0, 35, 60)
-check(ck, 'Planned line: depth to the foramen of Monro (mm)', np.linalg.norm(tgt - kocher), 55, 75)
+fact(ck, 'Catheter tip lies in', name_at(tgt), 'right lateral ventricle (frontal horn)', lab_at(tgt) == 43)
+check(ck, 'Tip in front of the foramen of Monro (mm)', tgt[1] - fom[1], 3, 15)
+check(ck, 'Catheter length from the scalp (mm; no deeper than about 70)', np.linalg.norm(tgt - kocher), 45, 72)
+lmk('hornR', 'Right frontal horn (catheter tip)', tgt, 'middle of the CSF, in front of the foramen of Monro')
 fact(ck, 'Classic freehand aim (canthus + ear canal) on this head',
      ('enters the ventricle' if inv else f'misses the ventricle by {miss:.0f} mm laterally') + f'; at 7 cm the tip is in {name_at(tip_c)}',
      'lands in the frontal horn only if the ventricles are enlarged', bool(inv))
 check(ck, 'Clear of the superior sagittal sinus (mm)', clearance(kocher, tgt, ['Superior sagittal sinus']), 15, 60)
 lmk('kocherR', "Kocher's point, right", kocher, '1 cm in front of the coronal suture, mid-pupillary line')
 lmk('coronalR', 'Coronal suture (mid-pupillary line)', skin(cs), '')
-finish('kocher', kocher, tgt, ck, ['nasion', 'bregma', 'coronalR', 'kocherR', 'canthusR', 'eamR', 'fomR'],
-       "Burr hole 1 cm in front of the coronal suture in the mid-pupillary line (about 11 cm behind the nasion, 3 cm off midline). The catheter is passed perpendicular to the skull, aimed at the ipsilateral medial canthus in the coronal plane and the external auditory meatus in the sagittal plane, until CSF returns; the tip is left in the frontal horn near the foramen of Monro, no deeper than about 7 cm.",
+finish('kocher', kocher, tgt, ck, ['nasion', 'bregma', 'coronalR', 'kocherR', 'canthusR', 'eamR', 'hornR', 'fomR'],
+       "Burr hole 1 cm in front of the coronal suture in the mid-pupillary line (about 11 cm behind the nasion, 3 cm off midline). The catheter is passed perpendicular to the skull, aimed at the ipsilateral medial canthus in the coronal plane and the external auditory meatus in the sagittal plane, until CSF returns. The tip is left in the frontal horn, just in front of the foramen of Monro and no deeper than about 7 cm. The planned line runs to the middle of the frontal horn CSF on this MRI.",
        {'ventricleAt': dv, 'alt': {'tip': r1(tip_c), 'name': 'Classic freehand aim', 'note': f'Aimed at the medial canthus and ear canal. These ventricles are normal-sized, so it passes about {miss:.0f} mm lateral to the frontal horn; it reaches the frontal horn when the ventricles are dilated, which is when EVDs are usually placed.'}})
 
 # --- Frazier (right): 6–7 cm above the inion, 3–4 cm off midline, toward the frontal horn
-lvR = voxels([43]); fh = lvR[lvR[:, 1] > LM['fomR']['p'][1] + 6]; fh_c = fh.mean(0); FORE = along(nasion, +1, 40)      # mid-forehead
+lvR = voxels([43]); fh_c = interior(lvR, lambda q: (q[:, 1] > LM['fomR']['p'][1] + 6) & (q[:, 1] < LM['fomR']['p'][1] + 16)); FORE = along(nasion, +1, 40)      # mid-forehead
 best = None
 for up in (60, 65, 70):
     m_ = along(inion, -1, up)
@@ -372,6 +385,7 @@ check(cf, 'Scalp arc above the inion (mm)', up, 55, 70)
 check(cf, 'From midline (mm)', frz[0], 28, 45)
 check(cf, 'Deviation from the line to the mid-forehead, 4 cm above the nasion (°)', angc, 0, 12)
 fact(cf, 'Depth at which the ventricle is entered', f'{dv:.0f} mm', 'measured')
+fact(cf, 'Catheter tip lies in', name_at(fh_c), 'right lateral ventricle (frontal horn)', lab_at(fh_c) == 43)
 check(cf, 'Catheter length to the frontal horn (mm)', np.linalg.norm(fh_c - frz), 90, 125)
 lmk('forehead', 'Mid-forehead aim point', FORE, '4 cm above the nasion')
 lmk('frazierR', "Frazier's point, right", frz, f'{up} mm above the inion, {off} mm off midline')
@@ -463,33 +477,29 @@ finish('suboccipital', ent, tgt, cv_, ['inion', 'opisthion', 'torcula'],
 
 # --- Endonasal transsphenoidal
 tgt = voxels([NAME2V['adenohypophysis']]).mean(0)
-tip = None
-for z in np.arange(nasion[2] - 60, nasion[2] - 10, 0.5):
-    q = skin_along(np.array([nasion[0], 40, z]), [0, 1, 0])
-    if q is not None and (tip is None or q[1] > tip[1]): tip = q
+nost = np.array([2., 92., -46.])      # right nostril, read on the coronal T1 (the scan ends just in front of it)
 air_v = np.argwhere(HEAD & (LAB == 0) & (T1 < 30) & (T2 < 35))[:, ::-1] + O
 box = air_v[(air_v[:, 1] > tgt[1] + 1) & (air_v[:, 1] < tgt[1] + 30) & (air_v[:, 2] < tgt[2] + 4) & (air_v[:, 2] > tgt[2] - 20) & (np.abs(air_v[:, 0] - tgt[0]) < 16)]
 m_ = np.zeros(LAB.shape, bool); ii = idx(box); m_[ii[:, 2], ii[:, 1], ii[:, 0]] = True
 lab_cc, n_cc = ndimage.label(m_)
 sizes = ndimage.sum(m_, lab_cc, range(1, n_cc + 1)); big = np.argmax(sizes) + 1
 sinus = (np.argwhere(lab_cc == big)[:, ::-1] + O).mean(0)
-dd_ = unit(sinus - tgt)
-nost = skin_along(tgt + dd_ * 5, dd_)
 sg = segments(nost, tgt)
 OK_BONE = {'Sphenoid bone', 'Vomer', 'Ethmoid'}
 badb = sum(b - a + 0.5 for n, a, b, v in sg if n in BONES and n not in OK_BONE)
 brain_ = sum(b - a + 0.5 for n, a, b, v in sg if v and a < np.linalg.norm(tgt - nost) - 6)
 lmk('sphsinus', 'Sphenoid sinus', sinus, f'{int(sizes.max())} mm³ of air in front of the sella')
 ce = []
-check(ce, 'Exit below the nasal tip (mm; nostril level)', tip[2] - nost[2], 5, 30)
-check(ce, 'Exit behind the nasal tip (mm)', tip[1] - nost[1], 0, 25)
-check(ce, 'Exit from facial midline (mm)', abs(nost[0] - nasion[0]), 0, 12)
-check(ce, 'Hard palate, maxilla or turbinate bone crossed (mm; turbinate lateralised in real life)', badb, 0, 10)
+qs = nost + np.outer(np.arange(0, np.linalg.norm(tgt - nost), .5), unit(tgt - nost)); lin = lambda y: qs[np.argmin(np.abs(qs[:, 1] - y))]
+fact(ce, 'Starts in', 'right nostril', 'nostril, read on the T1')
+check(ce, 'Line meets the face of the sphenoid sinus at height (mm; its opening spans -30 to -14 on this MRI)', lin(32)[2], -32, -14)
+check(ce, 'Line stays beside the septum (mm from the midline at the middle of the nose)', abs(lin(60)[0] + 2.5), 0, 6)
+check(ce, 'Line runs above the hard palate by (mm)', min(q[2] for q in qs if 35 < q[1] < 75) + 52, 4, 30)
 check(ce, 'Brain, orbit or muscle crossed before the sella (mm)', brain_, 0, 0)
-check(ce, 'Nostril to mid-gland (mm; Rhoton gives 110–120 to the sella on average)', np.linalg.norm(tgt - nost), 95, 125)
+fact(ce, 'Nostril to mid-gland', f'{np.linalg.norm(tgt - nost):.0f} mm', 'Rhoton: 110–120 mm to the sella on average; this scan ends before the tip of the nose, so the outer part is missing')
 ic_ = np.vstack([B[f'{s} internal carotid artery'][0] for s in ('Left', 'Right')]); ic_ = ic_[(np.abs(ic_[:, 2] - tgt[2]) < 4)]
 check(ce, 'Room between the two cavernous carotids at the sella (mm)', ic_[ic_[:, 0] > tgt[0]][:, 0].min() - ic_[ic_[:, 0] < tgt[0]][:, 0].max(), 8, 30)
-lmk('nostrilR', 'Nostril (where the corridor exits)', nost, '')
+lmk('nostrilR', 'Right nostril', nost, 'read on the T1')
 finish('endonasal', nost, tgt, ce, ['nasion', 'nostrilR', 'sphsinus'],
        "Through one nostril between the septum and the conchae to the face of the sphenoid. The sinus is opened below its ostia, using the junction of the septum with the sphenoid face as the midline guide; the septa inside the sinus are removed and the thin sellar wall opened.")
 
@@ -514,6 +524,7 @@ def acpc_of(p):
     q = p - MCP; return np.array([np.dot(q, ex), np.dot(q, ey), np.dot(q, ez)])
 
 def dbs(aid, side, tgt, std, label, how, extra_checks=(), corr=(0, 30)):
+    if os.environ.get('NODBS'): return      # quick runs while editing other plans
     sag, cor, e, ven, csf, lat, off_cs = dbs_entry(tgt, side, corr)
     c_ = list(extra_checks)
     a = acpc_of(tgt)
@@ -528,31 +539,31 @@ def dbs(aid, side, tgt, std, label, how, extra_checks=(), corr=(0, 30)):
     check(c_, 'Sulcal CSF crossed (mm)', csf, 0, 6)
     finish(aid, e, tgt, c_, ['AC', 'PC', 'bregma'], how.format(sag=sag, cor=cor), {'atTarget': name_at(tgt)})
 
-# STN: atlas label is mislocated, so indirect coordinates, checked against the red nucleus
-stn = acpc_pt(-12, -2, -4)
-rnL = voxels([NAME2V['left red nucleus']])
-rn_lat = rnL[np.abs(rnL[:, 2] - stn[2]) < 2.5]
-rn_lat = rn_lat[:, 0].min() if len(rn_lat) else rnL[:, 0].min()
-ex_ = []
-check(ex_, 'Target lateral to the red nucleus border (mm)', rn_lat - stn[0], 2, 7)
-stn_lab = voxels([NAME2V['left subthalamic nucleus']]).mean(0)
-fact(ex_, "Atlas's own STN label vs. this target", f'{np.linalg.norm(stn_lab - stn):.1f} mm medial/off', 'label not used')
-dbs('stn', -1, stn, None, 'standard 12 / −2 / −4',
-    "Indirect STN target 12 mm lateral, 2 mm behind and 4 mm below the mid-commissural point (the atlas's own STN label is mislocated). Entry {sag:.0f}° to the AC–PC line and {cor:.0f}° off vertical, chosen to miss the ventricle, sulci and vessels.", ex_)
+# STN: direct target in the nucleus itself, re-traced on the T2 (tools/retrace_nuclei.py)
+sn_ = voxels([NAME2V['left subthalamic nucleus']]); sel = sn_[(sn_[:, 1] < -14) & (sn_[:, 1] > -18) & (sn_[:, 2] > -7)]; sel = sel[sel[:, 0] < np.median(sel[:, 0]) + .6]; stn = sel.mean(0)
+rnL = voxels([NAME2V['left red nucleus']]); ex_ = []
+fact(ex_, 'Target lies in', name_at(stn), 'left subthalamic nucleus', 'subthalamic' in name_at(stn))
+check(ex_, 'Target lateral to the edge of the red nucleus (mm)', rnL[np.abs(rnL[:, 2] - stn[2]) < 2][:, 0].min() - stn[0], 1.5, 6)
+check(ex_, 'Target level with the front of the red nucleus (mm behind its front edge)', rnL[:, 1].max() - stn[1], -3, 3)
+dbs('stn', -1, stn, acpc_pt(-12, -2, -4), 'direct: dorsolateral STN on the T2; standard 12 / −2 / −4',
+    "Direct target in the dorsolateral (motor) part of the subthalamic nucleus, which shows as a dark band on this T2 just lateral to the front of the red nucleus. The standard coordinate (12 / −2 / −4) is given for comparison: this nucleus lies slightly closer to the midline. Entry {sag:.0f}° to the AC–PC line and {cor:.0f}° off vertical, chosen to miss the ventricle, sulci and vessels.", ex_)
 
 # GPi: direct target = posteroventral-lateral GPi on this brain
 gpi = voxels([NAME2V['right globus pallidus pars interna']])
-sel = gpi[(gpi[:, 1] < np.median(gpi[:, 1])) & (gpi[:, 2] < np.median(gpi[:, 2])) & (gpi[:, 0] > np.median(gpi[:, 0]))]
-gtgt = sel.mean(0)
+otR = cKDTree(voxels([NAME2V['right optic tract']])); T2s = ndimage.gaussian_filter(T2.astype(float), .6); ig = idx(gpi); dk = T2s[ig[:, 2], ig[:, 1], ig[:, 0]]
+sel = gpi[(np.abs(gpi[:, 1] - (MCP[1] + 2.5)) < 1.6) & (gpi[:, 2] < -2) & (gpi[:, 2] > -4.5) & (gpi[:, 0] > 17.5) & (dk < 80)]      # posteroventral-lateral, inside the dark pallidum seen on the T2
+gtgt = sel.mean(0); eg = []
+fact(eg, 'Target lies in', name_at(gtgt), 'right globus pallidus pars interna', 'interna' in name_at(gtgt)); check(eg, 'Above the optic tract (mm)', otR.query(gtgt)[0], 1.5, 6)
 dbs('gpi', +1, gtgt, acpc_pt(20, 2.5, -4.5), 'direct: posteroventral-lateral GPi; standard 20 / +2.5 / −4.5',
-    "Direct target in the posteroventral-lateral GPi of this brain (the standard 20 / +2.5 / −4.5 coordinate is shown for comparison). Entry {sag:.0f}° to the AC–PC line and {cor:.0f}° off vertical; the lead passes through the putamen and GPe.", corr=(-10, 25))
+    "Direct target in the posteroventral-lateral GPi of this brain (the standard 20 / +2.5 / −4.5 coordinate is shown for comparison). Entry {sag:.0f}° to the AC–PC line and {cor:.0f}° off vertical.", eg, corr=(-10, 25))
 
 # Vim: posterior-inferior part of the ventral lateral nucleus
 vl = voxels([NAME2V['left ventral lateral thalamic nucleus']])
-sel = vl[(vl[:, 1] < np.percentile(vl[:, 1], 35)) & (vl[:, 2] < np.percentile(vl[:, 2], 40))]
-vtgt = sel.mean(0)
-dbs('vim', -1, vtgt, acpc_pt(-14, -acpc / 4, 0), 'direct: ventral-posterior VL; standard 14 lat, PC + 25% AC–PC, AC–PC plane',
-    "Direct target in the posterior, ventral part of the ventral lateral nucleus (Vim) of this brain; the standard coordinate (14 mm lateral, a quarter of the AC–PC length in front of the PC) is shown for comparison. Entry {sag:.0f}° to the AC–PC line and {cor:.0f}° off vertical.")
+v3w = voxels([NAME2V['third ventricle']]); v3w = v3w[np.abs(v3w[:, 1] - acpc_pt(0, -acpc / 4, 0)[1]) < 2][:, 0].min() - .5
+vstd = acpc_pt(-14, -acpc / 4, 0); vtgt = vl[np.argmin(np.linalg.norm(vl - np.array([v3w - 11.5, vstd[1], vstd[2] + 1]), axis=1))].astype(float); ev = []
+fact(ev, 'Target lies in', name_at(vtgt), 'left ventral lateral thalamic nucleus', 'ventral lateral' in name_at(vtgt)); check(ev, 'From the third-ventricle wall (mm; about 11)', v3w - vtgt[0], 9.5, 13)
+dbs('vim', -1, vtgt, acpc_pt(-14, -acpc / 4, 0), 'about 11 mm from the third-ventricle wall; standard 14 lat, PC + 25% AC–PC, AC–PC plane',
+    "Target in the back, lower part of the ventral lateral nucleus (Vim), about 11 mm lateral to the wall of the third ventricle, a quarter of the AC–PC length in front of the PC and at the AC–PC plane. Vim cannot be seen on this MRI, so it is placed from these measured landmarks. Entry {sag:.0f}° to the AC–PC line and {cor:.0f}° off vertical.", ev)
 
 # --- Selective amygdalohippocampectomy (right), transcortical through the middle temporal gyrus
 tp = voxels([NAME2V['right temporal pole']]); ytip = tp[:, 1].max()
@@ -560,7 +571,7 @@ mtg = voxels([NAME2V['right middle temporal gyrus']])
 band = mtg[np.abs(mtg[:, 1] - (ytip - 32)) < 2]
 mtg_pt = band[np.argmax(band[:, 0])]
 ent = skin(mtg_pt, [1, 0, 0.1])
-th = voxels([44]); tgt = th[th[:, 1] > np.percentile(th[:, 1], 70)].mean(0)
+th = voxels([44]); tgt = csf(th, lambda q: (q[:, 0] > 29) & (q[:, 1] < th[:, 1].max() - 3) & (q[:, 1] > th[:, 1].max() - 12))
 ca = []
 ht = th[th[:, 1] > th[:, 1].max() - 2].mean(0)
 fact(ca, 'Tip of the temporal horn behind the temporal pole on this brain', f'{ytip - ht[1]:.0f} mm', 'Rhoton: about 25–30 mm (this right horn sits further back)')
@@ -592,6 +603,8 @@ fact(cs_, 'Upper edge of the bone opening', 'above the lower edge of the torcula
 finish('sci', e, pin, cs_, ['inion', 'torcula'],
        f"Suboccipital craniectomy whose upper edge is above the lower margin of the torcula and both transverse sinuses. The line climbs about {abs(elev):.0f}° from the neck side, under the straight sinus and tentorium and over the apex of the vermis, to the pineal. It suits midline tumours that lie below the vein of Galen.")
 
+exec(compile(open(P('tools/plan_rhoton.py')).read(), 'plan_rhoton.py', 'exec'))      # the other approaches in Rhoton's book
+
 # ---------------------------------------------------------------- this head against Rhoton's measurements
 QA = []
 def qa(label, v, lo, hi, rh, page, unit_=' mm'): QA.append({'label': label, 'value': f'{v:.0f}{unit_}' if abs(v) >= 10 else f'{v:.1f}{unit_}', 'rhoton': rh, 'page': page, 'ok': bool(lo <= v <= hi)})
@@ -610,7 +623,6 @@ for s in ('left', 'right'):
     p1 = clen(f'Precommunicating part of {s} posterior cerebral artery'); qa(f'P1 length, {s}', np.linalg.norm(np.diff(p1, axis=0), axis=1).sum(), 3, 14, '3–14 mm', '372')
     sc3 = clen(f'{s.title()} superior cerebellar artery'); qa(f'SCA origin below P1, {s}', p1[0, 2] - sc3[0, 2], 0, 7, '0–7 mm, average 2.5', '372')
     qa(f'SCA to trigeminal root, {s}', max(0, gap(Vv(f'{s.title()} superior cerebellar artery'), Vv(f'{s.title()} trigeminal nerve (root and ganglion)'))), 0, 6, 'average 3 mm', '1054')
-qa('Nostril to pituitary', float(np.linalg.norm(np.array(PLAN['endonasal']['target']) - np.array(PLAN['endonasal']['entry']))), 110, 120, '110–120 mm', '840')
 say('\nTHIS HEAD vs RHOTON'); [say(f"   [{'ok' if c['ok'] else 'XX'}] {c['label']}: {c['value']} (Rhoton {c['rhoton']}, p. {c['page']})") for c in QA]
 
 json.dump({'qa': QA, 'tissue': TIS, 'landmarks': list(LM.values()), 'acpc': {'AC': r1(AC), 'PC': r1(PC), 'MCP': r1(MCP), 'length': round(acpc, 1)}, 'approaches': PLAN},

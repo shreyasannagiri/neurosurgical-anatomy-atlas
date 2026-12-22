@@ -845,8 +845,13 @@ function renderApproaches() {
   if (!a) {
     el.innerHTML = `<h2>Neurosurgical approaches</h2><p class="note">Each one is planned on this real head: the target is taken from the MRI anatomy, the entry is where the planned direction meets the scalp, and the corridor lists every structure the trajectory crosses. Skull-base and open approaches follow Rhoton; EVD and DBS targets follow standard practice.</p>` +
       (S.plan.qa ? `<details class="card"><summary><b>How this head compares with Rhoton</b></summary><p class="note">Measured here against the values he reports. Differences are shown, not hidden.</p><div class="checks">${S.plan.qa.map(c => `<div class="ck ${c.ok ? 'ok' : 'no'}"><span class="mk">${c.ok ? '✓' : '!'}</span><span>${esc(c.label)}<br><small>${esc(c.value)} · Rhoton ${esc(c.rhoton)} (p. ${esc(c.page)})</small></span></div>`).join('')}</div></details>` : '') +
-      KB.APPROACHES.map(x => `<div class="card" style="cursor:pointer" data-a="${x.id}"><b>${esc(x.name)}</b><p class="note">${esc(x.indication)}</p></div>`).join('');
-    el.querySelectorAll('[data-a]').forEach(c => c.onclick = () => openApproach(c.dataset.a));
+      `<input id="aq" type="search" placeholder="Filter ${KB.APPROACHES.length} approaches" aria-label="Filter approaches" value="${esc(S.aq || '')}"><div id="alist"></div>`;
+    const list = () => {
+      const q = (S.aq || '').toLowerCase().split(/\s+/).filter(Boolean), by = id => KB.APPROACHES.find(x => x.id === id), hit = x => { const t = (x.name + ' ' + x.indication).toLowerCase(); return q.every(w => t.includes(w)); };
+      $('#alist').innerHTML = KB.GROUPS.map(([n, ids]) => { const L = ids.map(by).filter(hit); return L.length ? `<h3>${esc(n)}</h3>` + L.map(x => `<button class="card acard" data-a="${x.id}"><b>${esc(x.name)}</b><span class="note">${esc(x.indication)}</span></button>`).join('') : ''; }).join('') || '<p class="note">No approach matches.</p>';
+      $('#alist').querySelectorAll('[data-a]').forEach(c => c.onclick = () => openApproach(c.dataset.a));
+    };
+    $('#aq').oninput = e => { S.aq = e.target.value; list(); }; list();
     return;
   }
   const tipAt = t => { const tt = Math.min(t, a.L - 1); return a.segs.find(s => tt >= s.from && tt <= s.to + 0.5); };
@@ -1000,7 +1005,7 @@ function loadBP3D(j, bytes) {
     const io = m.o + m.nv * 6, idx = m.u32 ? new Uint32Array(buf.slice(bytes.byteOffset + io, bytes.byteOffset + io + m.nt * 12)) : new Uint16Array(buf.slice(bytes.byteOffset + io, bytes.byteOffset + io + m.nt * 6));
     const raw = m.name; let side = /^left /i.test(raw) ? 'L' : /^right /i.test(raw) ? 'R' : ''; if (!side) side = / left /i.test(raw) ? 'L' : / right /i.test(raw) ? 'R' : '';
     let name = raw.replace(/\b(left|right) /gi, '').trim(); name = name.charAt(0).toUpperCase() + name.slice(1);
-    const sys = { bone: 'bone', teeth: 'bone', artery: 'artery', nerve: 'nerve', dura: 'dura', eye: 'eye', vein: 'vein' }[m.g];
+    const sys = { bone: 'bone', teeth: 'bone', artery: 'artery', nerve: 'nerve', dura: 'dura', eye: 'eye', vein: 'vein', ear: 'ear' }[m.g];
     const s = addStruct({ key: 'bp:' + raw, name, side, sys, src: m.s || 'bp3d', raw });
     if (m.g === 'dura') s.defGhost = true, s.ghostA = 0.35;
     s.pend = { pos, idx };

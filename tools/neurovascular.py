@@ -97,7 +97,9 @@ W = {
  'P2': {'L': [(-9, -7.5, -12.8), (-12.2, -14.5, -14.3), (-12.8, -17, -16), (-13.7, -19.5, -17.5), (-15, -24, -18), (-15.4, -28, -17), (-15.4, -30.5, -15.3), (-13, -33.5, -12.5), (-9, -37.5, -12)],
         'R': [(8.6, -8, -13.4), (12, -11, -14), (13, -13, -16.5), (12.8, -14.7, -18), (13.2, -17, -19.4), (14, -23, -20), (13.6, -27, -19), (12.8, -30, -18), (12.2, -32.5, -16), (11, -34, -13), (7.5, -37.5, -12)]},
  'SCA': {'L': [(-.4, -8, -17.8), (-6, -10.5, -20.3), (-11.5, -15, -22), (-14.8, -21, -22.5), (-15.5, -28, -22.5)], 'R': [(-.4, -8, -17.8), (4.5, -10.5, -20.5), (10, -15, -22.2), (13, -21, -23), (13.5, -28, -22.8)]},
- 'VA': {'L': [(-19, -38, -66), (-13, -31, -60), (-7, -23.5, -57.5), (-4, -20.5, -55), (-2, -19, -53)], 'R': [(14, -37, -66), (8, -30, -60), (2.5, -23, -57.5), (0, -20.5, -55), (-2, -19, -53)]}}
+ # vertebral arteries read on this head's T2: up through C1, back along the groove on its arch, through the dura beside the cord, then in front of the medulla
+ 'VA': {'L': [(-24, -10.5, -100), (-30, -16, -92), (-32.2, -18.3, -86), (-33, -17.5, -81), (-32.5, -24, -78.5), (-31, -32, -80.5), (-26, -35.8, -81.2), (-20, -37, -79.5), (-16.6, -37.5, -78), (-13.5, -34.5, -73.5), (-11.9, -31.9, -70), (-9.5, -29.5, -66), (-6, -26, -63.5), (-4.7, -24, -60.5), (-4, -21, -57), (-2, -19, -53)],
+        'R': [(16.8, -13, -100), (23, -16.5, -93), (26, -16, -86), (28, -15.5, -82), (30.5, -19, -78), (31, -27, -78.5), (29, -32.5, -80.5), (26, -32.5, -81.7), (20, -33.5, -81), (13.8, -35, -78), (12, -31.5, -73.5), (8.7, -31.5, -70), (6.3, -29.5, -66), (5, -26.5, -62), (3.8, -23.5, -59), (2.8, -20.5, -57), (-2, -19, -53)]}}
 VOID = dict(ICA=1.0, M1=1.5, A1=1.0, A2=1.0, P1=.6, P2=1.2, SCA=1.0, VA=1.2)
 RAD = dict(ICA=[2.4, 2.4, 2.2, 1.9], M1=[1.5, 1.2], A1=[1.2, 1.0], A2=[1.0, .9], P1=[1.1, 1.1], P2=[1.1, .9], SCA=[.8, .65], VA=[1.7, 1.6])
 SEG = {}
@@ -208,8 +210,8 @@ for s in 'LR':
     put(NAME['A1'].format(lo, up), 'artery', np.vstack([SEG['A1', s], SEG['A2', s][1:]]), RAD['A1'], 'mri')
     put(NAME['P1'].format(lo, up), 'artery', SEG['P1', s], RAD['P1'], 'mri'); put(NAME['P2'].format(lo, up), 'artery', SEG['P2', s], RAD['P2'], 'mri')
     put(NAME['SCA'].format(lo, up), 'artery', SEG['SCA', s], RAD['SCA'], 'mri')
-    # vertebral: neck and atlas loop from the model, intracranial part traced
-    va = M[f'{up} vertebral artery']; low = OLD[f'{up} vertebral artery']; c = centreline(low, va['f'], low[np.argmin(low[:, 2])]); c = c[c[:, 2] < -72]; g = SEG['VA', s]
+    # vertebral: neck from the model, atlas loop and intracranial part traced
+    va = M[f'{up} vertebral artery']; low = OLD[f'{up} vertebral artery']; c = centreline(low, va['f'], low[np.argmin(low[:, 2])]); c = c[c[:, 2] < -106]; g = SEG['VA', s]
     put(f'{up} vertebral artery', 'artery', np.vstack([smooth(spline(np.vstack([c[::2], g[0:1]]), s=.3), 2)[:-1], g]), RAD['VA'], 'mri')
 put('Basilar artery', 'artery', basi, [1.7, 1.6], 'mri')
 a, b = SEG['A1', 'L'][-1], SEG['A1', 'R'][-1]; put('Anterior communicating artery', 'artery', np.linspace(a, b, 8), .8, 'mri')
@@ -227,7 +229,7 @@ def tail(n, axis=1, k=2.0):       # posterior end of an existing orbital branch
     v = M[n]['v']; return v[v[:, axis] < v[:, axis].min() + k].mean(0)
 for s in 'LR':
     lo, up = SD[s]
-    III = onside([(-3.6, -14.8, -18), (-6.5, -9.5, -16.7), (-10, -2, -17), (-14, 6, -18.2)], s); a, b = tail(f'Superior branch of {lo} oculomotor nerve'), tail(f'Inferior branch of {lo} oculomotor nerve'); e = (a + b) / 2
+    III = onside([(-3.6, -14.8, -18), (-6.5, -9.5, -16.7), (-10, -2, -17), (-14, 6, -18.4), (-18.5, 13.5, -19.6)], s); a, b = tail(f'Superior branch of {lo} oculomotor nerve'), tail(f'Inferior branch of {lo} oculomotor nerve'); e = (a + b) / 2
     c = spline(np.vstack([III, e + [0, -2, 0]])); parts = [(clear(c, 1, (5, 8)), [1.1, .9]), (np.linspace(c[-1], a, 8), .6), (np.linspace(c[-1], b, 8), .7)]; join(f'{up} oculomotor nerve', 'nerve', parts, 'mri')
     # trochlear: dorsal midbrain below the inferior colliculus, around the peduncle between PCA and SCA
     old = M[f'{up} trochlear nerve']; cl = centreline(old['v'], old['f'], old['v'][np.argmax(old['v'][:, 1])])[::-1]; cl = cl[cl[:, 1] > 14]
@@ -251,7 +253,9 @@ for s in 'LR':
     for nm, z0, y0, r, d in [('glossopharyngeal', -46.3, -30.2, .5, (0, .9, .9)), ('vagus', -48.6, -31, .8, (0, 0, 0))]:
         a0 = onside([(-12.6, y0, z0)], s)[0]; put(f'{up} {nm} nerve', 'nerve', np.vstack([clear(spline([a0, (a0 + J) / 2 + [0, -.5, .4], J + d]), r, (2, 3)), np.linspace(J + d, J + d + [sg * 2.5, 1.5, -9], 8)[1:]]), r, 'mri')
     sp = onside([(-10.5, -36, -78), (-12, -35.5, -68), (-14.3, -33.5, -58), (-19.5, -30, -52)], s); put(f'{up} accessory nerve', 'nerve', np.vstack([clear(spline(np.vstack([sp, J + [0, -.9, -.8]])), .5, (0, 3)), np.linspace(J + [0, -.9, -.8], J + [sg * 4, -1, -11], 8)[1:]]), .5, 'rhoton')
-    xii = onside([(-8.6, -27, -54), (-13, -26, -55), (-17.5, -23, -56), (-23, -17.5, -58), (-27, -14, -66)], s); put(f'{up} hypoglossal nerve', 'nerve', clear(spline(xii), .6, (2, 0)), .6, 'rhoton')
+    # CN XII leaves through the hypoglossal canal, read on the T1 between the condyle and the jugular tubercle
+    xii = {'R': [(6.4, -27.5, -57.5), (8.5, -28, -60.5), (10.5, -27.5, -62.3), (14.5, -24, -61.4), (18, -19, -60), (22.5, -15, -63.5), (24, -14, -69)], 'L': [(-8.8, -27.5, -57.5), (-10.8, -28, -60), (-12.5, -28, -61.2), (-16, -24.5, -60.2), (-21, -19, -59), (-26, -15, -63), (-28, -14, -69)]}[s]
+    put(f'{up} hypoglossal nerve', 'nerve', clear(spline(xii), .6, (2, 0)), .6, 'mri')
     for n in list(M):
         if M[n]['g'] == 'nerve' and M[n]['s'] == 'bp3d' and up.lower() in n.lower() and re.search('frontal nerve|lacrimal|nasociliary', n): M[n]['v'] = shape_keeper(M[n]['v'], M[n]['f'], .04)(lift(M[n]['v'], M[n]['f'], .4, 6))
 
@@ -268,8 +272,10 @@ for ph in np.radians(np.arange(22, 216, 3)):
         if b_.any(): rr.append(t[np.where(b_)[0].max()])
     R_ = np.median(rr) - .5 if rr else t[i]; pts.append((xc, C0[0] + d[0] * R_, C0[1] + d[1] * R_))
 sss = np.array(pts); sss = sss[(sss[:, 2] > -31) | (sss[:, 1] > 0)]; sss = np.vstack([sss, TOR + [1.5, -2, 5], TOR]); sc_ = smooth(spline(sss, 1.5, s=1.5), 3); u_ = np.stack([0 * sc_[:, 0], sc_[:, 1] - C0[0], sc_[:, 2] - C0[1]], 1); u_ /= np.linalg.norm(u_, axis=1, keepdims=True); sc_ = smooth(to_void(sc_ + u_ * 2.5 * np.clip((sc_[:, 1:2] - TOR[1]) / 6, 0, 1), 2.5, 5), 2); put('Superior sagittal sinus', 'vein', sc_, [1.2, 2.4, 3.2, 3.8], 'mri')
-gal = np.array([-1, -48.5, -4.5])
-put('Straight sinus', 'vein', spline([gal + [.3, -6, .5], (1.5, -62, -7), (2.5, -72, -16), (3, -80, -26.5), (4.5, -88, -33), TOR], s=.05), [1.8, 2.2, 2.6], 'mri'); put('Great cerebral vein (vein of Galen)', 'vein', spline([(-.8, -44, -4), gal, gal + [.3, -6, .5]]), 1.9, 'mri')
+# deep veins read on the T2: they lie to the right of the midline of the head behind the pineal
+gal = np.array([3, -50, -5.7])
+put('Straight sinus', 'vein', spline([(3.2, -57, -2), (3, -62, -5), (3.2, -68, -12), (3.7, -74, -19.6), (4.1, -80, -27.2), (6.6, -88, -33), TOR], s=.05), [1.8, 2.2, 2.6], 'mri'); put('Great cerebral vein (vein of Galen)', 'vein', spline([gal, (3, -52, -4.8), (3, -54.5, -2.8), (3.2, -57, -2)]), 1.9, 'mri')
+ICV = {'R': [(2.9, -7.5, 11.5), (2.3, -12, 13.2), (2.3, -20, 12.4), (2.1, -23.6, 11), (3.2, -28, 8.2), (4.5, -33.8, 4), (6.6, -37.8, 0), (5.9, -41.2, -4), (5, -46, -5.8), gal], 'L': [(-2.4, -7.5, 12.5), (0, -13, 15.3), (.3, -20, 14.8), (.6, -27.2, 11), (.7, -31.3, 8), (0, -35.3, 4), (-.8, -38.7, 0), (-.2, -42.2, -4), (1.5, -46, -5.6), gal]}
 TS = {'R': [TOR, (14, -96, -36), (26, -92, -36), (38, -85.5, -36), (47, -76, -35.5), (52, -66, -36), (53, -55, -38.5), (52, -48.5, -43), (49.5, -43.5, -49), (44, -40, -55), (35, -37, -59), (27, -31, -57), (22, -27.5, -53)],
       'L': [TOR + [-3, 0, -1], (-6, -97, -39), (-18, -95, -39.5), (-30, -91, -38), (-42, -84.5, -35.5), (-52, -73, -33.5), (-57.5, -60, -34.5), (-58, -50.5, -39), (-55, -45, -45.5), (-50, -41, -51), (-42, -38, -56.5), (-32, -32.5, -57.5), (-27, -28, -53)]}
 bot = []
@@ -277,8 +283,8 @@ for s in 'LR':
     lo, up = SD[s]; c = spline(TS[s], s=.05); j = np.argmin(np.linalg.norm(c - np.array(TS[s][6 if s == 'R' else 6]), axis=1)); r = [3.8, 3.8, 3.8] if s == 'R' else [2.2, 2.6, 3.0]
     put(f'{up} transverse sinus', 'vein', c[:j + 1], r, 'mri'); put(f'{up} sigmoid sinus', 'vein', c[j - 2:], [r[-1] - .5, *[r[-1]] * 8, r[-1] + .4], 'mri'); bot.append(c[j])
     put(f'{up} superior petrosal sinus', 'vein', spline(np.vstack([c[j], [(-42, -40, -31), (-30, -25, -29.5), (-21, -12, -27)] if s == 'L' else [(38, -38, -31), (26, -25, -29.5), (15, -12, -27)]]), s=.1), 1.0, 'rhoton')
-    put(f'{up} internal cerebral vein', 'vein', spline(onside([(-3.4, -9, 11), (-3, -18, 14), (-2.8, -30, 12), (-2.4, -39, 4.5), (-1.2, -44, -4)], s)), .9, 'mri')
-    put(f'{up} basal vein (of Rosenthal)', 'vein', clear(spline(np.vstack([onside([(-13, 0, -9), (-15, -9, -9.5), (-19, -20, -9.5), (-18, -29, -9.5), (-11, -38, -8)], s), gal])), .9, (0, 4)), .9, 'rhoton')
+    put(f'{up} internal cerebral vein', 'vein', spline(ICV[s], s=.02), .9, 'mri')
+    put(f'{up} basal vein (of Rosenthal)', 'vein', clear(spline(np.vstack([onside([(-13, 0, -9), (-15, -9, -9.5), (-19, -20, -9.5), (-18, -29, -9.5), (-11, -38, -8)], s), ICV[s][-2]])), .9, (0, 4)), .9, 'rhoton')
 
 # ---------------------------------------------------------------- the skull must enclose the brain and the sinuses
 wall = np.zeros(LAB.shape, bool)
@@ -327,6 +333,24 @@ cer = isL | isR | np.isin(LAB, [v for v, n in names.items() if 'hippocampus' in 
 zs = np.arange(NZ) + O[2]; top = np.where(cbm.any(0), zs[NZ - 1 - np.argmax(cbm[::-1], 0)], np.nan); up_ = cer & (zs[:, None, None] > np.nan_to_num(top, nan=1e3)[None] - 3); low = np.where(up_.any(0), zs[np.argmax(up_, 0)], np.nan)
 g = low - top; ok2 = (g > -3) & (g < 16); zt = np.where(ok2, np.where(g > 6, low - 2, (low + top) / 2), np.nan); jj, ii = np.mgrid[0:NY, 0:NX]
 okt = clean(ok2, 2); V, F = sheet(okt[sub], np.stack([ii + O[0], jj + O[1], nansmooth(zt, 1.6)], -1)[sub]); M['Tentorium cerebelli'] = {'v': V, 'f': F, 'g': 'dura', 's': 'mri'}
+
+# ---------------------------------------------------------------- inner ear: the only bright fluid inside the dense petrous bone on T2
+from skimage.measure import marching_cubes
+UP = 3
+# limits read slice by slice: they keep the cochlea, the labyrinth and the CSF of the acoustic canal apart (x = distance from the midline side)
+EAR = {'R': {'co': lambda x, y, z: (x > 28) & (x < 37.4) & (y > np.where(z > -43.4, -20.6, -23.2)) & (x < np.where(z > -43.4, 35.4, 37.4)) & (y < -16.3) & (z < -38.5) & (z > -47),
+             'la': lambda x, y, z: (x > 34.4) & (x < 44) & (z < -33) & (z > -47.5) & (y < np.where(z > -43.4, -20.8, -23.3)) & (y > -31 - (x - 35.5) * .3) & ~((z > -36.5) & (y > -21.5))},
+       'L': {'co': lambda x, y, z: (x > 29.5) & (x < 38.6) & (y > np.where(z > -41.6, -22.6, np.minimum(-22.4, -22.4 - (x - 32) * .4))) & (x < np.where(z > -41.6, 37.2, 38.6)) & (y < -17.5) & (z < -36.4) & (z > -45.5) & ~((z > -38) & (y > -19.2)),
+             'la': lambda x, y, z: (x > np.where((z > -37.6) & (y < -26), 35.2, 36.3)) & (x < 45) & (z < -31.6) & (z > -45) & (y < np.where(z > -41.6, -22.4, -26)) & (y > -31.8 - (x - 35.5) * .6) & (y > -34.6) & ~((z > -34.6) & (y > -24)) & ~((z > -41.6) & (y > -22.7) & (x < 37))}}
+for s, sg in (('L', -1), ('R', 1)):
+    lo, up = SD[s]; c0 = np.array({'L': (-39, -24, -38), 'R': (36, -23.5, -38.5)}[s], float); hw = np.array([12, 14, 12]); a_ = idx(c0 - hw); b_ = idx(c0 + hw) + 1
+    sub = ndi.zoom(T2[a_[2]:b_[2], a_[1]:b_[1], a_[0]:b_[0]], UP, order=3); base = O + a_
+    kk, jj, ii = np.indices(sub.shape); shp = np.array([b_[0] - a_[0], b_[1] - a_[1], b_[2] - a_[2]]); p = [base[q] + g * (shp[q] - 1) / (shp[q] * UP - 1) for q, g in zip(range(3), (ii, jj, kk))]
+    x, y, z = p[0] * sg, p[1], p[2]; P_EAR = EAR[s]
+    for part, nm in (('co', 'cochlea'), ('la', 'vestibule and semicircular canals')):
+        m = (sub > 72) & P_EAR[part](x, y, z); l, n = ndi.label(m); sz_ = ndi.sum(m, l, range(1, n + 1)); m = np.isin(l, 1 + np.where(sz_ > 70)[0])
+        f_ = ndi.gaussian_filter(np.where(ndi.binary_dilation(m, iterations=2), np.clip(sub, 0, 200), 0), .8); v, f, _, _ = marching_cubes(f_, 62); v = v[:, ::-1]; v = base + v * (shp - 1) / (shp * UP - 1); M[f'{up} {nm}'] = {'v': v, 'f': f[:, ::-1], 'g': 'ear', 's': 'mri'}
+        print(f'  {up} {nm}: {m.sum() / UP**3:.0f} mm3, centre {v.mean(0).round(1)}')
 
 # ---------------------------------------------------------------- pack
 allV = np.vstack([m['v'] for m in M.values()]); lo = allV.min(0) - 1; sc = (allV.max(0) + 1 - lo) / 65535.0; buf, dirx = bytearray(), []
