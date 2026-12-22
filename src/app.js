@@ -10,11 +10,17 @@ const SYSI = {}; KB.SYS.forEach((s, i) => SYSI[s[0]] = i);
 const MAN = window.__MANIFEST || {};
 let toastT; function toast(m) { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => t.style.display = 'none', 3200); }
 
+// ---------------- device ----------------
+// Same media queries as the stylesheet: a phone or portrait tablet, a phone on its side, any touch screen.
+const mqPort = matchMedia('(max-width:900px) and (min-height:501px),(max-width:499px)'), mqLand = matchMedia('(max-height:500px) and (min-width:500px)'), mqTouch = matchMedia('(pointer:coarse)');
+const isPort = () => mqPort.matches, isSmall = () => mqPort.matches || mqLand.matches;
+const LITE = isSmall() || mqTouch.matches, TAP = LITE ? 'Tap' : 'Click';
+
 // ---------------- state ----------------
 const S = {
   structs: [], byKey: new Map(), byLab: [], sel: null, hover: null, cross: [0, 0, 0], depth: 3, ghostPeel: true,
   colour: 'natural', iso: null, ov: new Map(), undo: [], tool: 'select', tab: 'anatomy', open: new Set(), query: '',
-  contrast: 't1', labA: 0.3, slice: 'off', sliceMri: true, appr: null, apprDepth: 0, keyhole: true,
+  contrast: 't1', labA: 0.3, view: 'split', sheet: 'peek', slice: 'off', sliceMri: true, appr: null, apprDepth: 0, keyhole: true,
   quiz: { mode: 'name', pool: 'cortex', cur: null, answered: false, score: 0, n: 0, streak: 0, best: 0 }
 };
 try { const q = JSON.parse(localStorage.getItem('neuroatlas') || '{}'); if (q.best) S.quiz.best = q.best; } catch (e) { }
@@ -22,7 +28,7 @@ const saveQ = () => { try { localStorage.setItem('neuroatlas', JSON.stringify({ 
 
 // ---------------- loading ----------------
 const lbar = $('#lbar'), lmsg = $('#lmsg');
-const prog = { got: {}, total: MAN.total || 1, meshes: 0, meshTotal: 1 };
+const prog = { got: {}, total: (MAN.total || 1) - (LITE ? MAN.t2 || 0 : 0), meshes: 0, meshTotal: 1 };
 function showProg(msg) {
   const b = Object.values(prog.got).reduce((a, c) => a + c, 0);
   const f = 0.75 * Math.min(1, b / prog.total) + 0.25 * (prog.meshes / prog.meshTotal);
@@ -116,8 +122,11 @@ function camVecs() {
   const eye = add(c.t, mul(d, c.dist)), fwd = mul(d, -1), right = norm(cross(fwd, [0, 0, 1])), up = cross(right, fwd);
   return { eye, fwd, right, up };
 }
+function tanFov() { return Math.tan(15 * Math.PI / 180) * Math.max(1, 1.08 / (G.W / G.H)); }
+const panK = dist => 2 * tanFov() * dist / (cv.clientHeight || 1); // mm per screen pixel at the target
 function resize() {
-  const r = cv.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
+  const r = cv.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2) * (G.touching && G.slow ? 0.6 : 1);
+  if (r.width < 2 || r.height < 2) return;
   const W = Math.max(1, Math.round(r.width * dpr)), H = Math.max(1, Math.round(r.height * dpr));
   if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; G.need = true; }
   G.W = W; G.H = H;
@@ -177,13 +186,17 @@ function mode(s) { // 0 hidden, 1 ghost, 2 solid
 function pushUndo() { S.undo.push({ ov: new Map(S.ov), iso: S.iso ? new Set(S.iso) : null, depth: S.depth }); if (S.undo.length > 60) S.undo.shift(); }
 function undo() { const u = S.undo.pop(); if (!u) { toast('Nothing to undo'); return; } S.ov = u.ov; S.iso = u.iso; S.depth = u.depth; $('#depth').value = S.depth; afterVis(); }
 function setOv(keys, m) { pushUndo(); for (const k of keys) S.ov.set(k, m); afterVis(); }
-function isolate(keys) { pushUndo(); S.iso = new Set(keys); afterVis(); toast('Isolated. Use “Show everything” or Ctrl Z to bring the rest back.'); }
+function isolate(keys) { pushUndo(); S.iso = new Set(keys); afterVis(); toast(LITE ? 'Isolated. Tap undo or the + button to bring the rest back.' : 'Isolated. Use “Show everything” or Ctrl Z to bring the rest back.'); }
 function showAll() { pushUndo(); S.ov.clear(); S.iso = null; afterVis(); }
 function afterVis() { renderTicks(); G.need = true; schedule(); if (S.tab === 'anatomy') renderTree(); }
 
 // ---------------- rendering ----------------
 let raf = 0; function schedule() { if (!raf) raf = requestAnimationFrame(frame); }
-function frame() { raf = 0; resize(); if (G.need) { G.need = false; draw(); } placePin(); placeLandmarks(); }
+function frame() {
+  raf = 0;
+  // if this device cannot keep up while a finger is moving, draw fewer pixels until it lifts
+  if (G.touching && !G.slow) { const now = performance.now(), dt = now - (G.lastF || 0); G.lastF = now; if (dt < 400) { G.ema = (G.ema || 16) * 0.8 + dt * 0.2; if (++G.nF > 12 && G.ema > 45) G.slow = true; } }
+  resize(); if (G.need) { G.need = false; draw(); } placePin(); placeLandmarks(); }
 function placeLandmarks() {
   const box = $('#lms'); const a = S.appr;
   if (!a || !S.showLm || S.tab !== 'approach') { box.innerHTML = ''; return; }
@@ -201,8 +214,8 @@ function placeLandmarks() {
     const w = 7 * it.name.length + 14; let ly = q[1];
     for (let k = 0; k < 8 && placed.some(r => Math.abs(r[1] - ly) < 15 && q[0] < r[0] + r[2] && q[0] + w > r[0]); k++) ly += 15;
     placed.push([q[0], ly, w]);
-    const flip = q[0] + w > box.clientWidth - 4 && q[0] - w > 4;
-    return `<div class="lmk ${it.cls} ${flip ? 'flip' : ''}" style="left:${q[0]}px;top:${q[1]}px"><i></i><span style="transform:translateY(${ly - q[1]}px)">${esc(it.name)}</span></div>`;
+    const over = q[0] + w - box.clientWidth + 4, flip = over > 0 && q[0] - w > 4, sx = over > 0 && !flip ? -Math.min(over, q[0]) : 0;
+    return `<div class="lmk ${it.cls} ${flip ? 'flip' : ''}" style="left:${q[0]}px;top:${q[1]}px"><i></i><span style="transform:translate(${sx}px,${ly - q[1]}px)">${esc(it.name)}</span></div>`;
   }).join('');
 }
 function lights(v) {
@@ -226,7 +239,7 @@ function sliceClip(v) {
 }
 function draw() {
   const v = camVecs(); G.eye = v.eye;
-  const asp = G.W / G.H, proj = perspective(30 * Math.PI / 180, asp, 10, 3000), view = lookAt(v.eye, G.cam.t, [0, 0, 1]);
+  const asp = G.W / G.H, proj = perspective(2 * Math.atan(tanFov()), asp, 10, 3000), view = lookAt(v.eye, G.cam.t, [0, 0, 1]);
   G.vp = mmul(proj, view); G.view = view; G.proj = proj;
   G.clip = sliceClip(v);
   gl.viewport(0, 0, G.W, G.H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -332,7 +345,7 @@ function ensurePick() {
   gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, G.pickDB); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   G.pickW = W; G.pickH = H;
 }
-function pick(px, py) { // css px
+function pick(px, py, touch) { // css px; a touch also catches thin vessels and nerves right beside the finger
   if (!G.vp) return null;
   ensurePick(); const r = cv.getBoundingClientRect();
   gl.bindFramebuffer(gl.FRAMEBUFFER, G.pickFB); gl.viewport(0, 0, G.pickW, G.pickH);
@@ -341,15 +354,21 @@ function pick(px, py) { // css px
   const list = S.structs.filter(s => s.mesh && mode(s) === 2);
   const any = list.length ? list : S.structs.filter(s => s.mesh && mode(s) === 1);
   any.forEach((s, i) => { const id = i + 1; gl.uniform3f(PP.u.uId, (id & 255) / 255, ((id >> 8) & 255) / 255, ((id >> 16) & 255) / 255); cutUniforms(PP.u, s.layer <= 2); gl.bindVertexArray(s.mesh.vao); gl.drawElements(gl.TRIANGLES, s.mesh.n, s.mesh.type, 0); });
-  const x = Math.floor(px / r.width * G.pickW), y = Math.floor((1 - py / r.height) * G.pickH), out = new Uint8Array(4);
-  gl.readPixels(clamp(x, 0, G.pickW - 1), clamp(y, 0, G.pickH - 1), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, out);
+  const k = G.pickW / r.width, x = clamp(Math.floor(px * k), 0, G.pickW - 1), y = clamp(Math.floor((1 - py / r.height) * G.pickH), 0, G.pickH - 1);
+  const R = touch ? Math.round(14 * k) : 0, n = 2 * R + 1, out = new Uint8Array(4 * n * n);
+  gl.readPixels(x - R, y - R, n, n, gl.RGBA, gl.UNSIGNED_BYTE, out);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindVertexArray(null);
   gl.viewport(0, 0, G.W, G.H);
-  const id = out[0] + (out[1] << 8) + (out[2] << 16);
-  return id ? any[id - 1] : null;
+  const at = i => { const id = out[i] + (out[i + 1] << 8) + (out[i + 2] << 16); return id ? any[id - 1] || null : null; };
+  const mid = at(4 * (R * n + R)), thin = s => s.sys === 'artery' || s.sys === 'nerve' || s.sys === 'vein';
+  const goal = S.tab === 'quiz' && S.quiz.mode === 'find' && S.quiz.cur, near = s => goal ? thin(s) === thin(goal) : thin(s); // in the quiz, favour the kind of structure asked for
+  if (!touch || (mid && near(mid))) return mid;
+  let best = null, bd = 1e9; const lim = (mid ? 6 : 14) * k;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const d = Math.hypot(i - R, j - R); if (d > lim || d >= bd) continue; const s = at(4 * (j * n + i)); if (s && (!mid || near(s))) { best = s; bd = d; } }
+  return best || mid;
 }
 function rayAt(px, py) {
-  const r = cv.getBoundingClientRect(), v = camVecs(), tn = Math.tan(15 * Math.PI / 180), asp = r.width / r.height;
+  const r = cv.getBoundingClientRect(), v = camVecs(), tn = tanFov(), asp = r.width / r.height;
   const u = (px / r.width) * 2 - 1, w = 1 - (py / r.height) * 2;
   return { o: v.eye, d: norm(add(v.fwd, add(mul(v.right, u * asp * tn), mul(v.up, w * tn)))) };
 }
@@ -370,6 +389,11 @@ function hitMesh(s, ray) {
     }
   }
   return best < Infinity ? add(ray.o, mul(ray.d, best)) : null;
+}
+function nearestPoint(s, ray) { // tap landed beside a thin structure: use its closest vertex to the line of sight
+  const p = s.mesh.pos; let b = 1e9, bi = -1;
+  for (let i = 0; i < p.length; i += 3) { const q = [p[i] - ray.o[0], p[i + 1] - ray.o[1], p[i + 2] - ray.o[2]], t = dot(q, ray.d), d = len(sub(q, mul(ray.d, t))) + t * 0.002; if (d < b) { b = d; bi = i; } }
+  return bi < 0 ? null : [p[bi], p[bi + 1], p[bi + 2]];
 }
 function anchorOf(s) {
   if (s.anchor) return s.anchor;
@@ -400,27 +424,30 @@ function placePin() {
   cv.addEventListener('contextmenu', e => e.preventDefault());
   cv.addEventListener('pointerdown', e => {
     cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
-    drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, yaw: G.cam.yaw, pitch: G.cam.pitch, t: G.cam.t.slice(), dist: G.cam.dist, pan: e.shiftKey || e.button === 2 || e.button === 1, moved: 0, pinch: null };
+    drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, yaw: G.cam.yaw, pitch: G.cam.pitch, t: G.cam.t.slice(), dist: G.cam.dist, touch: e.pointerType !== 'mouse', pan: e.shiftKey || e.button === 2 || e.button === 1, moved: 0, pinch: null };
+    cancelAnimationFrame(camAnim); if (drag.touch) { G.touching = true; G.lastF = 0; G.nF = 0; G.ema = 16; }
     if (pts.size === 2) { const [a, b] = [...pts.values()]; drag.pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), dist: G.cam.dist, mx: (a[0] + b[0]) / 2, my: (a[1] + b[1]) / 2, t: G.cam.t.slice() }; }
   });
   cv.addEventListener('pointermove', e => {
     if (pts.has(e.pointerId)) pts.set(e.pointerId, [e.clientX, e.clientY]);
     if (!drag) { const now = performance.now(); if (now - hoverT > 70 && e.pointerType === 'mouse') { hoverT = now; const r = cv.getBoundingClientRect(); const s = pick(e.clientX - r.left, e.clientY - r.top); if (s !== S.hover) { S.hover = s; G.need = true; schedule(); } const tip = $('#tip'); if (s) { tip.style.display = 'block'; tip.textContent = s.full; tip.style.left = (e.clientX - r.left + 14) + 'px'; tip.style.top = (e.clientY - r.top + 12) + 'px'; } else tip.style.display = 'none'; } return; }
     $('#tip').style.display = 'none';
-    if (drag.pinch && pts.size === 2) { const [a, b] = [...pts.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); G.cam.dist = clamp(drag.pinch.dist * drag.pinch.d / Math.max(d, 1), 60, 1200); const v = camVecs(), k = G.cam.dist / 700; G.cam.t = add(drag.pinch.t, add(mul(v.right, -((a[0] + b[0]) / 2 - drag.pinch.mx) * k), mul(v.up, ((a[1] + b[1]) / 2 - drag.pinch.my) * k))); drag.moved = 99; G.need = true; schedule(); return; }
+    if (drag.pinch && pts.size === 2) { const [a, b] = [...pts.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); G.cam.dist = clamp(drag.pinch.dist * drag.pinch.d / Math.max(d, 1), 60, 1200); const v = camVecs(), k = panK(G.cam.dist); G.cam.t = add(drag.pinch.t, add(mul(v.right, -((a[0] + b[0]) / 2 - drag.pinch.mx) * k), mul(v.up, ((a[1] + b[1]) / 2 - drag.pinch.my) * k))); drag.moved = 99; G.need = true; schedule(); return; }
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.moved = Math.max(drag.moved, Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy));
-    if (drag.pan) { const v = camVecs(), k = G.cam.dist / 700; G.cam.t = add(drag.t, add(mul(v.right, -dx * k), mul(v.up, dy * k))); }
+    if (drag.touch && drag.moved < 8) return; // a fingertip wobbles
+    if (drag.pan) { const v = camVecs(), k = panK(G.cam.dist); G.cam.t = add(drag.t, add(mul(v.right, -dx * k), mul(v.up, dy * k))); }
     else { G.cam.yaw = drag.yaw - dx * 0.008; G.cam.pitch = clamp(drag.pitch + dy * 0.008, -1.55, 1.55); }
     G.need = true; schedule();
   });
   const end = e => {
     pts.delete(e.pointerId);
-    if (drag && drag.moved < 5 && !drag.pinch && e.type === 'pointerup' && e.button === 0) {
-      const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, s = pick(x, y), now = performance.now();
+    if (drag && drag.moved < (drag.touch ? 8 : 5) && !drag.pinch && e.type === 'pointerup' && e.button === 0) {
+      const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, s = pick(x, y, drag.touch), now = performance.now();
       if (s && now - lastTap < 320) focusOn(s); else clickStruct(s, x, y);
       lastTap = now;
     }
-    if (!pts.size) drag = null;
+    if (!pts.size) { drag = null; if (G.touching) { G.touching = false; if (G.slow) { G.need = true; schedule(); } } }
+    else if (drag) { const [q] = [...pts.values()]; Object.assign(drag, { x: q[0], y: q[1], sx: q[0], sy: q[1], yaw: G.cam.yaw, pitch: G.cam.pitch, t: G.cam.t.slice(), pinch: null, moved: 99 }); } // one finger left after a pinch: carry on from here
   };
   cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
   cv.addEventListener('pointerleave', () => { if (S.hover) { S.hover = null; G.need = true; schedule(); } $('#tip').style.display = 'none'; });
@@ -432,7 +459,7 @@ function clickStruct(s, x, y) {
   if (S.tool === 'hide') { setOv([s.key], 0); toast(`${s.full} hidden`); return; }
   if (S.tool === 'fade') { setOv([s.key], 1); return; }
   if (S.tool === 'isolate') { isolate([s.key]); select(s); return; }
-  const hp = hitMesh(s, rayAt(x, y));
+  const hp = hitMesh(s, rayAt(x, y)) || nearestPoint(s, rayAt(x, y));
   s.anchor = hp;
   select(s, hp ? add(hp, mul(rayAt(x, y).d, 0.8)) : null);
 }
@@ -465,7 +492,7 @@ function animCam(to) {
 const VIEWS = { A: [0, 0.05], P: [Math.PI, 0.05], L: [-Math.PI / 2, 0.05], R: [Math.PI / 2, 0.05], S: [0, 1.5], I: [0, -1.5] };
 $$('#views button').forEach(b => b.addEventListener('click', () => { const v = b.dataset.v; if (v === 'reset') animCam({ yaw: 0.55, pitch: 0.2, dist: 440, t: [0, -14, -14] }); else animCam({ yaw: VIEWS[v][0], pitch: VIEWS[v][1] }); }));
 $('#colmode').addEventListener('change', e => { S.colour = e.target.value; G.need = true; schedule(); });
-$$('#tools button[data-m]').forEach(b => b.addEventListener('click', () => { S.tool = b.dataset.m; $$('#tools button[data-m]').forEach(x => x.classList.toggle('on', x === b)); }));
+$$('#tools button[data-m]').forEach(b => b.addEventListener('click', () => { S.tool = b.dataset.m; $$('#tools button[data-m]').forEach(x => x.classList.toggle('on', x === b)); showMode(); closePops(); }));
 $('#undoBtn').addEventListener('click', undo); $('#allBtn').addEventListener('click', showAll);
 $('#depth').addEventListener('input', e => { S.depth = +e.target.value; S.ov.clear(); S.iso = null; afterVis(); });
 $('#depth').addEventListener('pointerdown', () => pushUndo());
@@ -509,6 +536,8 @@ function initMV() {
   for (const el of $$('.mv')) {
     const v = { el, plane: el.dataset.p, cv: el.querySelector('canvas'), hd: el.querySelector('.hd'), zoom: 1, pan: [0, 0, 0], dirty: true };
     v.ctx = v.cv.getContext('2d'); MV.views.push(v);
+    v.sl = el.querySelector('.sl'); const ai = { ax: 2, cor: 1, sag: 0 }[v.plane]; v.sl.min = S.O[ai]; v.sl.max = S.O[ai] + S.dims[ai] - 1;
+    v.sl.addEventListener('input', () => { const p = S.cross.slice(); p[ai] = +v.sl.value; setCross(p); });
     el.querySelectorAll('.ctl button').forEach(b => b.addEventListener('click', () => { const z = b.dataset.z; if (z === 'max') { el.classList.toggle('max'); MV.views.forEach(x => x.dirty = true); } else v.zoom = clamp(v.zoom * (z === '+' ? 1.25 : 0.8), 0.6, 8); v.dirty = true; scheduleMV(); }));
     mvEvents(v);
   }
@@ -535,10 +564,12 @@ function mvBasis(v) { // returns fn(px,py)->world and inverse
 function scheduleMV() { if (!MV.raf) MV.raf = requestAnimationFrame(() => { MV.raf = 0; for (const v of MV.views) if (v.dirty) renderMV(v); }); }
 function renderMV(v) {
   v.dirty = false; if (!S.t1 || $('#dock').classList.contains('off')) return;
-  const dpr = Math.min(devicePixelRatio || 1, 2), r = v.cv.getBoundingClientRect();
+  const r = v.cv.getBoundingClientRect(); if (r.width < 2) return;
+  let dpr = Math.min(devicePixelRatio || 1, 2); if (LITE) dpr = Math.max(1, Math.min(dpr, Math.sqrt(420000 / (r.width * r.height))));
+  v.sl.value = S.cross[{ ax: 2, cor: 1, sag: 0 }[v.plane]];
   const W = Math.max(1, Math.round(r.width * dpr)), H = Math.max(1, Math.round(r.height * dpr));
   if (v.cv.width !== W || v.cv.height !== H) { v.cv.width = W; v.cv.height = H; }
-  const B = mvBasis(v), img = v.ctx.createImageData(W, H), d = img.data, vol = S.contrast === 't2' ? S.t2 : S.t1, D = S.dims, O = S.O, NX = D[0], NXY = D[0] * D[1];
+  const B = mvBasis(v), img = v.ctx.createImageData(W, H), d = img.data, vol = S.contrast === 't2' && S.t2 ? S.t2 : S.t1, D = S.dims, O = S.O, NX = D[0], NXY = D[0] * D[1];
   const lab = S.lab, la = S.labA, selId = S.sel && S.sel.lab ? S.sel.lab : -1, cols = S.labCol;
   const wl0 = MV.wl[0], ww = MV.wl[1];
   const ids = new Int32Array(W * H);
@@ -579,34 +610,51 @@ function renderMV(v) {
   // orientation letters
   ctx.fillStyle = 'rgba(220,228,238,.75)'; ctx.font = `${12 * dpr}px Figtree, sans-serif`; ctx.textAlign = 'center';
   const L = v.plane === 'ax' ? ['A', 'P', 'R', 'L'] : v.plane === 'cor' ? ['S', 'I', 'R', 'L'] : ['S', 'I', 'A', 'P'];
-  ctx.fillText(L[0], W / 2, 34 * dpr); ctx.fillText(L[1], W / 2, H - 10 * dpr); ctx.textAlign = 'left'; ctx.fillText(L[2], 6 * dpr, H / 2); ctx.textAlign = 'right'; ctx.fillText(L[3], W - 6 * dpr, H / 2);
+  const mx = Math.max(6 * dpr, W / 2 - H * 0.44); // R and L stay beside the head, clear of the buttons
+  ctx.fillText(L[0], W / 2, (LITE && W / dpr > 300 ? 14 : 34) * dpr); ctx.fillText(L[1], W / 2, H - 10 * dpr); ctx.textAlign = 'left'; ctx.fillText(L[2], mx, H / 2); ctx.textAlign = 'right'; ctx.fillText(L[3], W - mx, H / 2);
   const nm = { ax: 'Axial', cor: 'Coronal', sag: 'Sagittal' }[v.plane], val = { ax: 'z', cor: 'y', sag: 'x' }[v.plane], ci = { ax: 2, cor: 1, sag: 0 }[v.plane];
   const hereName = (labAt(S.cross) & 0xffff) ? nameAt(S.cross) : '';
-  v.hd.innerHTML = `<b>${nm}</b> ${val} ${S.cross[ci] >= 0 ? '+' : '−'}${Math.abs(S.cross[ci]).toFixed(0)} mm` + (v.plane === 'ax' && hereName && S.tab !== 'quiz' ? `<br>${esc(hereName)}` : '');
+  v.hd.innerHTML = `<b>${nm}</b> ${val} ${S.cross[ci] >= 0 ? '+' : '−'}${Math.abs(S.cross[ci]).toFixed(0)} mm` + (v.plane === 'ax' && hereName && S.tab !== 'quiz' ? `<span class="at"><br>${esc(hereName)}</span>` : '');
 }
 function mvEvents(v) {
-  const c = v.cv; let drag = null; const pts = new Map();
+  const c = v.cv; let drag = null, lastTap = 0; const pts = new Map();
   c.addEventListener('contextmenu', e => e.preventDefault());
+  const panBy = (dx, dy) => {
+    const k = mvBasis(v).mmpp, a = dx * k, b = dy * k, o = drag.pan0;
+    v.pan = v.plane === 'ax' ? [o[0] + a, o[1] + b, o[2]] : v.plane === 'cor' ? [o[0] + a, o[1], o[2] + b] : [o[0], o[1] + a, o[2] + b];
+    v.dirty = true; scheduleMV();
+  };
+  const reset = () => { v.zoom = 1; v.pan = [0, 0, 0]; MV.wl = [128, 255]; MV.views.forEach(x => x.dirty = true); scheduleMV(); };
   const toWorld = e => { const r = c.getBoundingClientRect(); return mvBasis(v).f(e.clientX - r.left, e.clientY - r.top); };
   c.addEventListener('pointerdown', e => {
     c.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
     const wl = e.button === 2 || e.altKey, pan = e.shiftKey || e.button === 1;
-    drag = { x: e.clientX, y: e.clientY, wl, pan, w0: MV.wl.slice(), pan0: v.pan.slice(), moved: 0 };
-    if (pts.size === 2) { const [a, b] = [...pts.values()]; drag.pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: v.zoom }; }
-    if (!wl && !pan && pts.size === 1) mvClick(v, e, false);
+    const touch = e.pointerType !== 'mouse', cross0 = drag && pts.size > 1 ? drag.cross0 : S.cross.slice();
+    drag = { x: e.clientX, y: e.clientY, wl, pan, w0: MV.wl.slice(), pan0: v.pan.slice(), moved: 0, touch, cross0 };
+    if (pts.size === 2) { const [a, b] = [...pts.values()]; drag.pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: v.zoom, mx: (a[0] + b[0]) / 2, my: (a[1] + b[1]) / 2 }; setCross(cross0); }
+    if (!touch && !wl && !pan && pts.size === 1) mvClick(v, e, false);
   });
   c.addEventListener('pointermove', e => {
     if (pts.has(e.pointerId)) pts.set(e.pointerId, [e.clientX, e.clientY]);
     if (!drag) { const p = toWorld(e); c.title = S.tab !== 'quiz' && (labAt(p) & 0x8000 || labAt(p)) ? nameAt(p) : ''; return; }
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.moved = Math.max(drag.moved, Math.hypot(dx, dy));
-    if (drag.pinch && pts.size === 2) { const [a, b] = [...pts.values()]; v.zoom = clamp(drag.pinch.z * Math.hypot(a[0] - b[0], a[1] - b[1]) / drag.pinch.d, 0.6, 8); v.dirty = true; scheduleMV(); return; }
+    if (drag.pinch && pts.size === 2) { const [a, b] = [...pts.values()]; v.zoom = clamp(drag.pinch.z * Math.hypot(a[0] - b[0], a[1] - b[1]) / drag.pinch.d, 0.6, 8); panBy((a[0] + b[0]) / 2 - drag.pinch.mx, (a[1] + b[1]) / 2 - drag.pinch.my); return; }
+    if (drag.pinched || (drag.touch && drag.moved < 6)) return;
     if (drag.wl) { MV.wl = [clamp(drag.w0[0] - dy * 0.8, 0, 255), clamp(drag.w0[1] + dx * 1.2, 10, 600)]; MV.views.forEach(x => x.dirty = true); scheduleMV(); if (S.slice !== 'off') { G.need = true; schedule(); } return; }
-    if (drag.pan) { const B = mvBasis(v), k = B.mmpp; const p = v.pan; const a = dx * k, b = dy * k; if (v.plane === 'ax') { v.pan = [drag.pan0[0] + a, drag.pan0[1] + b, drag.pan0[2] || 0]; } else if (v.plane === 'cor') { v.pan = [drag.pan0[0] + a, drag.pan0[1] || 0, (drag.pan0[2] || 0) + b]; } else { v.pan = [drag.pan0[0] || 0, drag.pan0[1] + a, (drag.pan0[2] || 0) + b]; } v.dirty = true; scheduleMV(); return; }
+    if (drag.pan) { panBy(dx, dy); return; }
     if (pts.size === 1) mvClick(v, e, true);
   });
-  const end = e => { pts.delete(e.pointerId); if (drag && drag.moved < 4 && !drag.wl && !drag.pan && e.type === 'pointerup') mvClick(v, e, false, true); if (!pts.size) drag = null; };
+  const end = e => {
+    pts.delete(e.pointerId);
+    if (drag && drag.moved < (drag.touch ? 6 : 4) && !drag.wl && !drag.pan && !drag.pinch && !drag.pinched && e.type === 'pointerup') {
+      const now = performance.now();
+      if (drag.touch && now - lastTap < 320) reset(); else mvClick(v, e, false, true);
+      lastTap = now;
+    }
+    if (!pts.size) drag = null; else if (drag && drag.pinch) { drag.pinch = null; drag.pinched = true; }
+  };
   c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end);
-  c.addEventListener('dblclick', () => { v.zoom = 1; v.pan = [0, 0, 0]; MV.wl = [128, 255]; MV.views.forEach(x => x.dirty = true); scheduleMV(); });
+  c.addEventListener('dblclick', reset);
   c.addEventListener('wheel', e => {
     e.preventDefault();
     if (e.ctrlKey || e.metaKey) { v.zoom = clamp(v.zoom * Math.exp(-e.deltaY * 0.004), 0.6, 8); v.dirty = true; scheduleMV(); return; }
@@ -622,22 +670,101 @@ function mvClick(v, e, dragging, final) {
   if (S.tab === 'approach') return;
   if (s) { s.anchor = null; S.sel = s; if (!mode(s)) ensureVisible(s); G.need = true; schedule(); renderSide(); MV.views.forEach(x => x.dirty = true); scheduleMV(); }
 }
-$$('#dockbar button[data-c]').forEach(b => b.addEventListener('click', () => { S.contrast = b.dataset.c; $$('#dockbar button[data-c]').forEach(x => x.classList.toggle('on', x === b)); MV.views.forEach(x => x.dirty = true); scheduleMV(); }));
+$$('#dockbar button[data-c]').forEach(b => b.addEventListener('click', async () => { if (b.dataset.c === 't2' && !S.t2 && !await loadT2()) return; S.contrast = b.dataset.c; $$('#dockbar button[data-c]').forEach(x => x.classList.toggle('on', x === b)); MV.views.forEach(x => x.dirty = true); scheduleMV(); }));
 $$('#pv button').forEach(b => b.addEventListener('click', () => { $$('#pv button').forEach(x => x.classList.toggle('on', x === b)); $$('.mv').forEach(m => m.classList.toggle('show', m.dataset.p === b.dataset.pv)); MV.views.forEach(x => x.dirty = true); scheduleMV(); }));
 document.querySelector('.mv[data-p=ax]').classList.add('show');
 $('#labA').addEventListener('input', e => { S.labA = e.target.value / 100; MV.views.forEach(x => x.dirty = true); scheduleMV(); });
 $('#mriBtn').addEventListener('click', () => { const d = $('#dock'); d.classList.toggle('off'); $('#mriBtn').classList.toggle('on', !d.classList.contains('off')); G.need = true; schedule(); MV.views.forEach(x => x.dirty = true); scheduleMV(); });
 
+let t2P = null;
+function loadT2() { // touch devices fetch the T2 scan only when it is asked for
+  if (!t2P) { toast('Loading the T2 scan…'); t2P = (async () => { const w = newWorker(); try { S.t2 = await decodeIn(w, await fetchBuf('data/t2.png'), 't2'); toast('T2 scan ready'); return true; } catch (e) { t2P = null; toast('Could not load the T2 scan. Check the connection and try again.'); return false; } finally { w.terminate(); } })(); }
+  return t2P;
+}
+$('#labBtn').addEventListener('click', () => { S.labA = S.labA > 0 ? 0 : 0.3; $('#labA').value = S.labA * 100; $('#labBtn').classList.toggle('on', S.labA > 0); MV.views.forEach(x => x.dirty = true); scheduleMV(); });
+
+// ---------------- phone and tablet layout ----------------
+const sheet = $('#sheet'), grip = $('#gripTop'), gripX = $('#gripX');
+function redrawAll() { G.need = true; schedule(); MV.views.forEach(x => x.dirty = true); scheduleMV(); }
+function setView(w) { S.view = w; document.body.dataset.view = w; $$('#vseg button').forEach(b => { b.classList.toggle('on', b.dataset.w === w); b.setAttribute('aria-pressed', b.dataset.w === w); }); closePops(); redrawAll(); }
+$$('#vseg button').forEach(b => b.addEventListener('click', () => { if (isPort() && S.sheet === 'full') setSheet('peek'); setView(b.dataset.w); }));
+function closePops(except) { $$('#mbar button').forEach(b => { const on = b.dataset.pop === except; b.classList.toggle('on', on); b.setAttribute('aria-expanded', on); $('#' + b.dataset.pop).classList.toggle('open', on); }); }
+$$('#mbar button').forEach(b => b.addEventListener('click', () => closePops(b.classList.contains('on') ? null : b.dataset.pop)));
+function showMode() { const b = $('#tools button[data-m].on'); $('#modeBtn').innerHTML = b.querySelector('svg').outerHTML; $('#modeBtn').setAttribute('aria-label', 'What a tap does: ' + b.textContent.trim()); }
+function snaps() { const H = $('main').clientHeight; return { peek: $('#grip').offsetHeight, half: Math.round(clamp(H * 0.52, 250, H - 150)), full: H - 4 }; }
+function layoutSheet() {
+  if (!isPort()) { sheet.style.height = ''; $('#center').style.bottom = ''; return; }
+  const h = snaps(); sheet.style.height = h[S.sheet] + 'px'; $('#center').style.bottom = Math.min(h[S.sheet], h.half) + 'px';
+  document.body.dataset.arr = S.sheet !== 'peek' || $('main').clientHeight - h.peek < 345 ? 'row' : 'col'; // 3D and MRI side by side, or stacked
+}
+function setSheet(k) { S.sheet = k; document.body.dataset.sheet = k; if (!isPort()) return; grip.setAttribute('aria-expanded', k !== 'peek'); if (k !== 'peek') closePops(); layoutSheet(); if (k === 'peek') { $('#side').scrollTop = 0; $('#q').blur(); } }
+function probeTo(t) {
+  const a = S.appr; if (!a) return; S.apprDepth = t; setCross(add(a.entry, mul(a.din, t)));
+  const tt = Math.min(t, a.L - 1), at = a.segs.find(s => tt >= s.from && tt <= s.to + 0.5), nm = at ? at.nm : '—';
+  if ($('#probe')) { $('#probe').value = t; $('#tipIn').textContent = nm; $('#pd').textContent = t.toFixed(0) + ' mm'; }
+  $$('#side .seg').forEach((r, i) => r.classList.toggle('at', a.segs[i] === at));
+  if ($('#probeM')) { $('#probeM').value = t; grip.querySelector('span').textContent = `Probe at ${t.toFixed(0)} mm: ${nm}`; }
+}
+function renderGrip() { // what the panel says while it is closed
+  if (!isPort()) return; const s = S.sel, Q = S.quiz, a = S.appr; let t, d, x = '';
+  if (S.tab === 'approach') {
+    t = a ? a.name : 'Neurosurgical approaches'; d = a ? '' : `${KB.APPROACHES.length} planned on this head · swipe up`;
+    if (a) x = `<input type="range" id="probeM" min="0" max="${a.L.toFixed(1)}" step="0.5" value="${S.apprDepth}" aria-label="Probe depth"><div class="acts"><button data-x="sv">Surgeon’s view</button><button data-x="ov">Overview</button><button data-x="more">Plan &amp; steps</button></div>`;
+  } else if (S.tab === 'quiz') { t = !Q.cur ? 'Anatomy quiz' : Q.mode === 'find' ? 'Find: ' + Q.cur.full : 'Name the glowing structure'; d = `Score ${Q.score}/${Q.n} · streak ${Q.streak}` + (Q.mode === 'find' && !Q.answered ? ' · tap it in 3D or on the MRI' : ''); }
+  else { t = s ? s.full : 'Tap a structure'; d = s ? `${KB.SYS[SYSI[s.sys]][1]} · swipe up for details` : `${S.structs.length} to explore · swipe up to browse`; }
+  grip.querySelector('b').textContent = t; grip.querySelector('span').textContent = d; gripX.innerHTML = x;
+  if (a && x) {
+    $('#probeM').oninput = e => probeTo(+e.target.value); probeTo(S.apprDepth);
+    gripX.querySelectorAll('button').forEach(b => b.onclick = () => { if (b.dataset.x === 'sv') surgeonView(); else if (b.dataset.x === 'ov') overview(); else setSheet('half'); });
+  }
+  layoutSheet();
+}
+{ // drag the panel by its handle, or tap it
+  let d = null;
+  grip.addEventListener('pointerdown', e => { d = { y: e.clientY, h: sheet.offsetHeight, moved: 0, ly: e.clientY, lt: e.timeStamp, v: 0 }; grip.setPointerCapture(e.pointerId); });
+  grip.addEventListener('pointermove', e => {
+    if (!d) return; const dy = e.clientY - d.y; d.moved = Math.max(d.moved, Math.abs(dy)); if (d.moved < 6) return;
+    const dt = Math.max(1, e.timeStamp - d.lt); d.v = 0.6 * d.v + 0.4 * (e.clientY - d.ly) / dt; d.ly = e.clientY; d.lt = e.timeStamp;
+    const h = snaps(); sheet.classList.add('drag'); sheet.style.height = clamp(d.h - dy, h.peek, h.full) + 'px';
+  });
+  const up = e => {
+    if (!d) return; sheet.classList.remove('drag'); const o = d; d = null; const order = ['peek', 'half', 'full'], h = snaps();
+    if (e.type === 'pointercancel') return layoutSheet();
+    if (o.moved < 6) return setSheet(S.sheet === 'half' ? 'peek' : 'half');
+    const y = sheet.offsetHeight - (e.timeStamp - o.lt > 80 ? 0 : o.v * 160); // where the flick is heading
+    setSheet(order.reduce((a, k) => Math.abs(h[k] - y) < Math.abs(h[a] - y) ? k : a));
+  };
+  grip.addEventListener('pointerup', up); grip.addEventListener('pointercancel', up);
+  grip.addEventListener('click', e => { if (e.detail === 0) setSheet(S.sheet === 'half' ? 'peek' : 'half'); }); // keyboard and screen readers
+}
+$('#findBtn').addEventListener('click', () => { if (S.tab !== 'anatomy') setTab('anatomy'); setSheet('full'); $('#q').focus(); $('#q').select(); });
+function placeSearch() { // the search box lives in the panel on phones, in the header elsewhere
+  const q = $('#q'); if (isPort()) { if (q.parentElement !== sheet) sheet.insertBefore(q, $('#side')); } else if (q.parentElement === sheet) $('header').insertBefore(q, $('#vseg'));
+  q.placeholder = isSmall() ? 'Search structures' : 'Search: putamen, Heschl, MCA…';
+  if (isSmall()) $('#dock').classList.remove('off'); $('#mriBtn').classList.toggle('on', !$('#dock').classList.contains('off'));
+  closePops(); renderGrip(); layoutSheet(); if (S.loaded) redrawAll();
+}
+for (const m of [mqPort, mqLand]) m.addEventListener('change', placeSearch);
+if (window.ResizeObserver) { const ro = new ResizeObserver(() => { if (isPort() && !sheet.classList.contains('drag')) layoutSheet(); if (S.loaded) redrawAll(); }); [$('#stage'), $('#dock'), $('main')].forEach(x => ro.observe(x)); }
+document.body.dataset.tab = S.tab; document.body.dataset.sheet = S.sheet;
+// phones drop the 3D context when the app sits in the background
+cv.addEventListener('webglcontextlost', e => { e.preventDefault(); toast('The 3D view was paused by the device. Reloading…'); });
+cv.addEventListener('webglcontextrestored', () => location.reload());
+
 // ---------------- side panel ----------------
-$$('#tabs button').forEach(b => b.addEventListener('click', () => setTab(b.dataset.t)));
+$$('#tabs button').forEach(b => b.addEventListener('click', () => {
+  const t = b.dataset.t; if (isPort() && t === S.tab) { setSheet(S.sheet === 'peek' ? (t === 'approach' && !S.appr ? 'full' : 'half') : 'peek'); return; }
+  setTab(t); setSheet(t === 'approach' ? 'full' : t === 'quiz' && S.quiz.mode === 'name' ? 'half' : 'peek');
+}));
 function setTab(t) {
-  S.tab = t; $$('#tabs button').forEach(x => x.classList.toggle('on', x.dataset.t === t));
+  S.tab = t; document.body.dataset.tab = t; closePops(); $$('#tabs button').forEach(x => x.classList.toggle('on', x.dataset.t === t));
   if (t !== 'approach') { G.key = null; G.tube = null; G.tube2 = null; S.appr = null; S.showAlt = false; }
   if (t !== 'quiz') S.quiz.cur = null;
-  renderSide(); G.need = true; schedule(); MV.views.forEach(x => x.dirty = true); scheduleMV();
+  renderSide(); $('#side').scrollTop = 0; G.need = true; schedule(); MV.views.forEach(x => x.dirty = true); scheduleMV();
 }
-$('#q').addEventListener('input', e => { S.query = e.target.value.trim().toLowerCase(); if (S.tab !== 'anatomy') setTab('anatomy'); else renderTree(); });
-$('#q').addEventListener('keydown', e => { if (e.key === 'Enter') { const m = matches()[0]; if (m) { select(m); focusOn(m); ensureVisible(m); } } });
+$('#q').addEventListener('input', e => { S.query = e.target.value.trim().toLowerCase(); document.body.classList.toggle('searching', !!S.query); if (S.tab !== 'anatomy') setTab('anatomy'); else renderTree(); });
+$('#q').addEventListener('keydown', e => { if (e.key === 'Enter') { const m = matches()[0]; if (m) { select(m); focusOn(m); ensureVisible(m); picked(); } } });
+function picked() { if (!isPort()) return; $('#q').blur(); $('#q').value = ''; S.query = ''; document.body.classList.remove('searching'); renderTree(); $('#side').scrollTop = 0; setSheet('half'); }
 $('#helpBtn').addEventListener('click', () => $('#help').showModal());
 function matches() { const q = S.query; if (!q) return []; return S.structs.filter(s => s.full.toLowerCase().includes(q) || (s.raw || '').toLowerCase().includes(q)).sort((a, b) => a.full.length - b.full.length); }
 function ensureVisible(s) { if (!mode(s)) { pushUndo(); S.ov.set(s.key, 2); afterVis(); } }
@@ -649,10 +776,11 @@ function renderSide() {
     renderSel(); renderTree();
   } else if (S.tab === 'approach') renderApproaches();
   else renderQuiz();
+  renderGrip();
 }
 function renderSel() {
   const el = $('#selcard'); if (!el) return; const s = S.sel;
-  if (!s) { el.innerHTML = `<div class="card"><h2>Pick a structure</h2><p class="note">Click anything in 3D or on the MRI, or search above. Peel layers with the slider; the MRI follows every click.</p><p class="note">${S.structs.length} structures · real 3T MRI of one volunteer.</p></div>`; return; }
+  if (!s) { el.innerHTML = `<div class="card"><h2>Pick a structure</h2><p class="note">${TAP} anything in 3D or on the MRI, or search above. Peel layers with the slider; the MRI follows every click.</p><p class="note">${S.structs.length} structures · real 3T MRI of one volunteer.</p></div>`; return; }
   const [desc, pearl, def, ref] = s.info, srcNote = s.src === 'mri' ? 'Traced on this person’s MRI.' : s.src === 'rhoton' ? 'Modelled: course follows Rhoton’s description between points seen on this MRI. The fine path is approximate.' : s.src === 'bp3d' ? (s.sys === 'artery' ? 'BodyParts3D branch, moved to follow the arteries traced on this MRI. Its exact course is not this person’s.' : 'BodyParts3D model fitted to this head (expect 2–3 mm misfit).') : s.src === 'head' ? 'Built from the MRI head outline.' : 'Segmented on this MRI (SPL/PNL atlas).';
   const vol = s.vox ? `${(s.vox / 1000).toFixed(s.vox < 1000 ? 2 : 1)} cm³ · ` : '';
   const q = encodeURIComponent(s.name.replace(/\s*\(.*?\)\s*/g, ' ').replace(/,.*$/, '').trim());
@@ -683,7 +811,7 @@ function renderTree() {
   el.querySelectorAll('.sys .nm').forEach(b => b.onclick = () => { const k = b.closest('.sys').dataset.s; S.open.has(k) ? S.open.delete(k) : S.open.add(k); renderTree(); });
   el.querySelectorAll('.vis').forEach(b => b.onclick = () => { const k = b.dataset.sv, list = S.structs.filter(s => s.sys === k); const m = mode(list[0]); const next = m === 2 ? 1 : m === 1 ? 0 : 2; setOv(list.map(s => s.key), next); });
   el.querySelectorAll('.it').forEach(r => { const s = S.byKey.get(isNaN(r.dataset.k) ? r.dataset.k : +r.dataset.k) || S.byKey.get(r.dataset.k);
-    r.querySelector('.n').onclick = () => { ensureVisible(s); select(s); focusOn(s, true); };
+    r.querySelector('.n').onclick = () => { ensureVisible(s); select(s); focusOn(s, !isPort()); picked(); };
     r.querySelector('.e').onclick = () => { const m = mode(s); setOv([s.key], m === 2 ? 1 : m === 1 ? 0 : 2); }; });
 }
 
@@ -745,8 +873,8 @@ function renderApproaches() {
   if ($('#altBtn')) $('#altBtn').onclick = () => { S.showAlt = !S.showAlt; G.tube2 = S.showAlt ? buildTube(a.entry, a.alt.tip, 0.8) : null; renderApproaches(); G.need = true; schedule(); MV.views.forEach(x => x.dirty = true); scheduleMV(); };
   $('#lmBtn').onclick = () => { S.showLm = !S.showLm; renderApproaches(); schedule(); };
   $('#kh').onclick = () => { S.keyhole = !S.keyhole; $('#kh').classList.toggle('on', S.keyhole); G.need = true; schedule(); };
-  $('#probe').oninput = e => { S.apprDepth = +e.target.value; setCross(add(a.entry, mul(a.din, S.apprDepth))); const at = tipAt(S.apprDepth); $('#tipIn').textContent = at ? at.nm : '—'; $('#pd').textContent = S.apprDepth.toFixed(0) + ' mm'; el.querySelectorAll('.seg').forEach((r, i) => r.classList.toggle('at', a.segs[i] === at)); };
-  el.querySelectorAll('.seg').forEach(r => r.onclick = () => { const s = a.segs[+r.dataset.i]; S.apprDepth = (s.from + s.to) / 2; $('#probe').value = S.apprDepth; $('#probe').oninput({ target: $('#probe') }); });
+  $('#probe').oninput = e => probeTo(+e.target.value);
+  el.querySelectorAll('.seg').forEach(r => r.onclick = () => { const s = a.segs[+r.dataset.i]; probeTo((s.from + s.to) / 2); });
   el.querySelectorAll('button.chip[data-k]').forEach(b => b.onclick = () => { const s = S.byKey.get(isNaN(b.dataset.k) ? b.dataset.k : +b.dataset.k); if (s) { ensureVisible(s); S.sel = s; G.need = true; schedule(); toast(s.full); } });
 }
 function openApproach(id) {
@@ -754,7 +882,7 @@ function openApproach(id) {
   S.appr = a; S.apprDepth = a.L; S.sel = null; S.showAlt = false; G.tube2 = null; S.showLm = true;
   G.tube = buildTube(a.entry, a.target, 0.9);
   G.key = { p: a.entry, d: a.din, r: a.r, len: a.L, kind: a.kind };
-  setCross(a.target); renderSide();
+  setCross(a.target); renderSide(); $('#side').scrollTop = 0; setSheet('peek');
   pushUndo(); S.ov.clear(); S.iso = null; S.depth = 2; $('#depth').value = 2; afterVis();
   overview();
 }
@@ -775,7 +903,7 @@ function renderQuiz() {
    <div class="chips" style="margin-top:10px" id="qp">${KB.QUIZ.map(([k, n]) => `<button class="chip" style="${Q.pool === k ? 'border-color:var(--acc);color:var(--ink)' : ''}" data-p="${k}">${esc(n)}</button>`).join('')}</div>
    <div class="stats"><div><span class="big">${Q.score}/${Q.n}</span><small>Score</small></div><div><span class="big">${Q.streak}</span><small>Streak</small></div><div><span class="big">${Q.best}</span><small>Best streak</small></div></div>
    <div class="card" id="qcard"></div>`;
-  el.querySelectorAll('#qm button').forEach(b => b.onclick = () => { Q.mode = b.dataset.m; Q.cur = null; renderQuiz(); nextQ(); });
+  el.querySelectorAll('#qm button').forEach(b => b.onclick = () => { Q.mode = b.dataset.m; Q.cur = null; renderQuiz(); nextQ(); setSheet(Q.mode === 'name' ? 'half' : 'peek'); });
   el.querySelectorAll('#qp button').forEach(b => b.onclick = () => { Q.pool = b.dataset.p; Q.cur = null; renderQuiz(); nextQ(); });
   if (!Q.cur) nextQ(); else renderQCard();
 }
@@ -793,19 +921,20 @@ function nextQ() {
 function renderQCard() {
   const Q = S.quiz, el = $('#qcard'); if (!el || !Q.cur) return; const s = Q.cur;
   if (Q.mode === 'name') {
-    el.innerHTML = `<p class="note">Name the highlighted structure (glowing in 3D, at the MRI crosshair).</p><div class="opts">${Q.opts.map(n => `<button data-n="${esc(n)}" class="${Q.answered ? (n === s.name ? 'ok' : (n === Q.pick ? 'no' : '')) : ''}">${esc(n)}</button>`).join('')}</div>${Q.answered ? fb() : ''}`;
+    el.innerHTML = `<p class="note qhint">Name the highlighted structure (glowing in 3D, at the MRI crosshair).</p><div class="opts">${Q.opts.map(n => `<button data-n="${esc(n)}" class="${Q.answered ? (n === s.name ? 'ok' : (n === Q.pick ? 'no' : '')) : ''}">${esc(n)}</button>`).join('')}</div>${Q.answered ? fb() : ''}`;
     el.querySelectorAll('.opts button').forEach(b => b.onclick = () => { if (Q.answered) return; Q.pick = b.dataset.n; score(Q.pick === s.name); renderQuiz(); });
   } else {
-    el.innerHTML = `<p class="note">Click it in 3D or on any MRI view.</p><h2>${esc(s.full)}</h2>${Q.answered ? fb() : ''}`;
+    el.innerHTML = `<p class="note">${TAP} it in 3D or on any MRI view.</p><h2>${esc(s.full)}</h2>${Q.answered ? fb() : ''}`;
   }
-  const nb = el.querySelector('#nq'); if (nb) nb.onclick = () => nextQ();
-  function fb() { const [d] = s.info; return `<p>${Q.lastOk ? '<b style="color:var(--ok)">Correct.</b>' : `<b style="color:var(--bad)">Not quite.</b> ${Q.mode === 'find' && Q.clicked ? 'You clicked ' + esc(Q.clicked) + '. ' : ''}It is the <b>${esc(s.full)}</b>.`}</p>${d ? `<p class="note">${esc(d)}</p>` : ''}<button id="nq" class="on">Next question</button>`; }
+  const nb = el.querySelector('#nq'); if (nb) nb.onclick = () => { nextQ(); $('#side').scrollTop = 0; setSheet(Q.mode === 'name' ? 'half' : 'peek'); };
+  renderGrip();
+  function fb() { const [d] = s.info; return `<p>${Q.lastOk ? '<b style="color:var(--ok)">Correct.</b>' : `<b style="color:var(--bad)">Not quite.</b> ${Q.mode === 'find' && Q.clicked ? 'You picked ' + esc(Q.clicked) + '. ' : ''}It is the <b>${esc(s.full)}</b>.`}</p>${d ? `<p class="note">${esc(d)}</p>` : ''}<button id="nq" class="on">Next question</button>`; }
 }
 function score(ok) { const Q = S.quiz; Q.answered = true; Q.lastOk = ok; Q.n++; if (ok) { Q.score++; Q.streak++; if (Q.streak > Q.best) { Q.best = Q.streak; saveQ(); } } else Q.streak = 0; }
 function quizAnswer(s) {
   const Q = S.quiz; if (Q.answered || !Q.cur) return;
   const ok = s === Q.cur || (s.name === Q.cur.name && s.side === Q.cur.side); Q.clicked = s.full; score(ok);
-  S.sel = Q.cur; ensureVisible(Q.cur); focusOn(Q.cur, true); setCross(Q.cur.c); renderQuiz();
+  S.sel = Q.cur; ensureVisible(Q.cur); focusOn(Q.cur, true); setCross(Q.cur.c); renderQuiz(); setSheet('half');
 }
 
 // ---------------- boot ----------------
@@ -833,13 +962,13 @@ async function boot() {
         if (m.cmd === 'lab') { S.lab = new Uint16Array(m.lab); res(); }
         else if (m.cmd === 'stats') { S.bb = new Int32Array(m.bb); const cnt = new Int32Array(m.cnt); for (const s of S.structs) if (s.lab) s.vox = cnt[s.lab]; }
         else if (m.cmd === 'mesh') { gotMesh(m); prog.meshes = m.done; showProg(`Building surfaces · ${m.done} of ${m.total}`); building(m.done, m.total); }
-        else if (m.cmd === 'done') { prog.meshes = prog.meshTotal; building(1, 1); if (S.tab === 'anatomy') renderTree(); else if (S.tab === 'quiz' && !S.quiz.cur) renderQuiz(); }
+        else if (m.cmd === 'done') { w.terminate(); prog.meshes = prog.meshTotal; building(1, 1); if (S.tab === 'anatomy') renderTree(); else if (S.tab === 'quiz' && !S.quiz.cur) renderQuiz(); }
         else if (m.cmd === 'error') rej(new Error(m.msg));
       };
     });
     w.postMessage({ cmd: 'mesh', buf: labBuf, dims: S.dims, origin: S.O, nIds: atlas.labels.length, plan }, [labBuf]);
-    const [bpj, planJ, bpBuf, t1b, t2b, tisb] = await Promise.all([fetch('data/bp3d.json').then(r => r.json()), fetch('data/plan.json').then(r => r.json()), fetchBuf('data/bp3d.png'), fetchBuf('data/t1.png'), fetchBuf('data/t2.png'), fetchBuf('data/tis.png')]);
-    const [bp, t1, t2, tis] = await Promise.all([decodeIn(w2, bpBuf, 'bp'), decodeIn(w2, t1b, 't1'), decodeIn(w2, t2b, 't2'), decodeIn(w2, tisb, 'tis')]);
+    const [bpj, planJ, bpBuf, t1b, tisb, t2b] = await Promise.all([fetch('data/bp3d.json').then(r => r.json()), fetch('data/plan.json').then(r => r.json()), fetchBuf('data/bp3d.png'), fetchBuf('data/t1.png'), fetchBuf('data/tis.png'), LITE ? null : fetchBuf('data/t2.png')]);
+    const [bp, t1, tis, t2] = await Promise.all([decodeIn(w2, bpBuf, 'bp'), decodeIn(w2, t1b, 't1'), decodeIn(w2, tisb, 'tis'), t2b ? decodeIn(w2, t2b, 't2') : null]);
     S.plan = planJ; S.tis = tis; S.LM = {}; planJ.landmarks.forEach(l => S.LM[l.key] = l);
     w2.terminate();
     S.t1 = t1; S.t2 = t2;
@@ -891,5 +1020,5 @@ function initDone() {
   initMV(); const ac = [0, 0, 0]; setCross(ac);
   window.NA = { S, G, KB };
 }
-renderTicks(); resize(); if (cv.getBoundingClientRect().width < 520) G.cam.dist = 330; boot();
+renderTicks(); resize(); showMode(); setView('split'); placeSearch(); boot();
 }

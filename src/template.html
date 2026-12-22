@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12161d">
 <title>Neurosurgical anatomy atlas</title>
 <meta name="claude:search" content="An interactive 3D neurosurgical anatomy atlas built from a real 3T MRI and an expert-labelled brain atlas, with the skull, arteries and nerves fitted around it. Rotate, peel and isolate gyri, nuclei, ventricles, vessels and skull bones, linked to real axial, coronal and sagittal MRI slices. Includes neurosurgical approach trajectories and an anatomy quiz, like a 3D anatomy app for neurosurgery.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -130,24 +131,9 @@ dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);bor
 dialog::backdrop{background:rgba(0,0,0,.6)}
 dialog h2{margin-top:0}
 kbd{font-family:"JetBrains Mono",monospace;font-size:12px;background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:1px 5px}
-@media(max-width:900px){
-  body{overflow:auto}
-  main{display:block;height:auto}
-  #center{border-right:0}
-  #stage{height:62vh}
-  #dock{height:auto;grid-template-columns:1fr;padding-bottom:46px}
-  .mv{aspect-ratio:1/1;display:none}
-  .mv.show{display:block}
-  #pv{display:inline-flex;gap:2px;margin-right:6px}
-  #q{width:100%}
-  header{height:auto;flex-wrap:wrap;padding:8px 10px}
-  .brand span{display:none}
-  #views{max-width:170px}
-  aside{padding-bottom:60px}
-}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
-#lms{position:absolute;inset:0;pointer-events:none}
+#lms{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .lmk{position:absolute;transform:translate(-4px,-4px);display:flex;align-items:center;gap:5px;font-size:12px;color:#e9edf3;white-space:nowrap;text-shadow:0 1px 2px #000,0 0 4px #000}
 .lmk.flip{flex-direction:row-reverse;transform:translate(calc(-100% + 4px),-4px)}
 .lmk i{width:8px;height:8px;border-radius:50%;background:#e9edf3;box-shadow:0 0 0 2px rgba(0,0,0,.6)}
@@ -159,6 +145,176 @@ kbd{font-family:"JetBrains Mono",monospace;font-size:12px;background:var(--panel
 .ck.ok .mk{background:rgba(70,200,140,.16);color:var(--ok)}
 .ck.no .mk{background:rgba(255,170,50,.18);color:#ffb648}
 .linkish{background:none;border:0;padding:0;min-height:0;color:var(--acc);text-decoration:underline;cursor:pointer;font:inherit}
+
+/* ---- pieces that only phones and tablets use ---- */
+#sheet{display:contents}
+#grip,#vseg,#findBtn,#mbar,#labBtn,.sl,.tl,nav svg,.touch{display:none}
+#modes,#mctr{display:contents}
+@media(pointer:coarse),(max-width:900px) and (min-height:501px),(max-width:499px),(max-height:500px) and (min-width:500px){
+  .touch{display:block}.mouse{display:none}
+  body{-webkit-tap-highlight-color:transparent;touch-action:manipulation;overscroll-behavior:none}
+  button{-webkit-user-select:none;user-select:none}
+  .sl{display:block;position:absolute;left:10px;right:10px;bottom:0;width:calc(100% - 20px);height:32px;margin:0;accent-color:var(--acc)}
+  .mv canvas{height:calc(100% - 32px)}
+  #dockbar{bottom:36px}
+  .vis,.it .e{min-height:40px;min-width:52px}
+  .it button.n,.sysrow .nm{min-height:44px}
+  .acts button,.seg2 button{min-height:40px}
+  .chip{padding:5px 10px}
+  button.chip{min-height:36px}
+  .opts button{min-height:46px}
+  .path .seg{min-height:38px}
+  .linkish{padding:8px 0}
+  input[type=range]{min-height:32px}
+  details summary{padding:8px 0}
+}
+@media (max-width:900px) and (min-height:501px),(max-width:499px),(max-height:500px) and (min-width:500px){
+  html,body{height:100%;overflow:hidden}
+  body{position:fixed;inset:0}
+  #load .box{padding:0 6px}#load h1{font-size:28px}
+  #mriBtn,.mv .ctl,#dockbar label,#pin .lbl{display:none}
+  #vseg{display:inline-flex;flex:none}
+  #vseg button{min-height:36px;padding:0 10px;font-weight:600}
+  #helpBtn{width:38px;height:38px;padding:0;flex:none}
+  #labBtn{display:block}
+  /* 3D tools: one bar, with pop-ups for layers, views and tap mode */
+  #mbar{display:contents}
+  #tools{left:8px;right:auto;top:auto;bottom:8px;flex-direction:row;gap:5px}
+  #tools button{width:44px;height:44px}
+  #modes{display:none;position:absolute;left:0;bottom:52px;gap:5px;background:rgba(18,22,29,.94);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:6px}
+  #modes.open{display:flex}
+  #modes button{width:62px;height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+  .tl{display:block;font-size:12px;line-height:1.1}
+  #views{display:none;top:auto;bottom:60px;left:8px;right:8px;max-width:360px;justify-content:flex-start;background:rgba(18,22,29,.94);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:6px;gap:5px}
+  #views.open{display:flex}
+  #views button{min-height:40px;min-width:44px;flex:1}
+  #views select{min-height:40px;flex:1 1 100%;border-radius:8px;padding:0 8px;font-size:16px}
+  #layerbox{display:none;left:8px;right:8px;transform:none;bottom:60px;width:auto;max-width:440px;background:rgba(18,22,29,.94);padding:4px 10px 8px}
+  #layerbox.open{display:flex}
+  #layerbox .row{flex-wrap:wrap;gap:4px 10px}
+  #layerbox input[type=range]{flex:1 1 100%;height:34px}
+  #layerbox .row:first-child{display:contents}
+  #layerbox #depth{order:-2;flex:none}
+  #layerticks{order:-1}
+  #layerbox label{min-height:32px}
+  #slicerow .seg2{flex:1 1 100%}
+  #slicerow .seg2 button{flex:1;min-height:38px;padding:4px 2px}
+  #tip2{left:8px!important;top:8px!important;font-size:12px!important}
+  .lmk{font-size:11px}
+  .lmk span{max-width:calc(100vw - 24px);overflow:hidden;text-overflow:ellipsis}
+  body[data-arr=row][data-view=split] .lmk span{max-width:46vw}
+  #dock{height:auto;border-top:1px solid var(--line);grid-template-columns:1fr;min-height:0}
+  #dock .mv{display:none;border-right:0}
+  #dock .mv.show{display:block}
+  #pv{display:flex;gap:4px}
+  #mctr{display:flex;gap:4px}
+  #dockbar{position:static;transform:none;display:flex;justify-content:center;gap:10px;background:#0b0e13;border:0;border-radius:0;padding:4px 6px}
+  #dockbar button{min-height:38px;min-width:38px;padding:0 7px;border-color:rgba(255,255,255,.1);background:rgba(18,22,29,.85)}
+  #dockbar button.on{background:var(--acc);border-color:var(--acc)}
+  body[data-view="3d"] #dock,body[data-view=mri] #stage{display:none}
+  dialog{max-height:86dvh;overflow:auto;padding:16px}
+  dialog form{position:sticky;bottom:-16px;background:var(--panel);padding:10px 0 6px}
+  dialog form button{width:100%;min-height:44px}
+  #side{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+}
+@media (max-width:900px) and (min-height:501px),(max-width:499px){
+  header{height:calc(50px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 10px 0 12px;gap:6px}
+  .brand{font-size:16px;gap:7px}
+  #findBtn{display:grid;place-items:center;width:38px;height:38px;padding:0;flex:none}
+  nav{position:fixed;left:0;right:0;bottom:0;z-index:20;height:calc(54px + env(safe-area-inset-bottom));padding:0 8px env(safe-area-inset-bottom);background:var(--panel);border-top:1px solid var(--line);gap:0}
+  nav button,nav button.on{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:0;background:none;font-size:12px;line-height:1.1;padding:0;color:var(--mute)}
+  nav button.on{color:var(--acc)}
+  nav svg{display:block}
+  main{display:block;position:relative;height:calc(100% - 104px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow:hidden}
+  #center{position:absolute;left:0;right:0;top:0;bottom:120px;border:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1.08fr) minmax(0,1fr)}
+  body[data-view="3d"] #center,body[data-view=mri] #center{grid-template-rows:minmax(0,1fr)}
+  /* the panel that swipes up */
+  #sheet{position:absolute;left:0;right:0;bottom:0;z-index:10;display:flex;flex-direction:column;background:var(--panel);border-top:1px solid var(--line);border-radius:16px 16px 0 0;transition:height .22s ease-out;overflow:hidden}
+  #sheet.drag{transition:none}
+  #grip{display:block;flex:none}
+  #gripTop{display:block;width:100%;border:0;border-radius:0;background:none;text-align:left;padding:8px 14px 9px;touch-action:none;position:relative;min-height:58px}
+  #gripTop::before{content:"";display:block;width:38px;height:4px;border-radius:3px;background:#465062;margin:0 auto 6px}
+  #gripTop b{display:block;font-size:16px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #gripTop span{display:block;font-size:13px;line-height:1.3;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #gripX:not(:empty){padding:0 14px 10px}
+  #gripX input{width:100%;height:34px;margin:0;accent-color:#40ebc8;display:block}
+  #gripX .acts{margin:2px 0 0;flex-wrap:nowrap}
+  #gripX .acts button{flex:1;padding:4px 6px;white-space:nowrap}
+  body:not([data-sheet=peek]) #gripX{display:none}
+  #sheet #q{display:none;width:auto;margin:0 14px 10px;min-height:44px;flex:none}
+  body[data-tab=anatomy] #sheet #q{display:block}
+  body.searching #selcard,body.searching #selcard+h3{display:none}
+  #side{flex:1;min-height:0;padding:4px 14px 24px;background:none}
+  #side>h2:first-child{margin-top:4px}
+  /* panel half open: 3D and MRI sit side by side above it */
+  body[data-arr=row][data-view=split] #center{grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+  body[data-arr=row][data-view=split] #dock{border-top:0;border-left:1px solid var(--line)}
+  body:not([data-sheet=peek])[data-view=split] #tools,body[data-arr=row][data-view=split] #labBtn{display:none}
+  body[data-arr=row][data-view=split] #dockbar{gap:3px;padding:4px 3px}
+  body[data-arr=row][data-view=split] #pv{flex:3;gap:3px;margin:0}
+  body[data-arr=row][data-view=split] #mctr{flex:2;gap:3px}
+  body[data-arr=row][data-view=split] #dockbar button{flex:1;min-width:0;padding:0}
+  /* short screens: side by side even while the panel is closed */
+  body[data-arr=row][data-sheet=peek][data-view=split] #stage{overflow:visible;z-index:11}
+  body[data-arr=row][data-sheet=peek][data-view=split] #tools{left:4px;right:4px;gap:3px}
+  body[data-arr=row][data-sheet=peek][data-view=split] #tools>button,body[data-arr=row][data-sheet=peek][data-view=split] #mbar button{flex:1;width:auto;min-width:0;height:42px}
+  body[data-arr=row][data-sheet=peek][data-view=split] #layerbox,body[data-arr=row][data-sheet=peek][data-view=split] #views{position:fixed;bottom:calc(60px + env(safe-area-inset-bottom))}
+  /* pop-ups open over the scan, so the 3D view they change stays visible */
+  body[data-arr=col][data-view=split] #stage{overflow:visible;z-index:5}
+  body[data-arr=col][data-view=split] #layerbox,body[data-arr=col][data-view=split] #views{top:calc(100% + 6px);bottom:auto}
+  body[data-arr=col][data-view=split] .mv .hd .at{display:none}
+  #dock{grid-template-rows:minmax(0,1fr) auto}
+  /* split view: the scan is square, so its buttons go in the empty margins */
+  body[data-arr=col][data-view=split] #dock{grid-template-rows:minmax(0,1fr)}
+  body[data-arr=col][data-view=split] #dockbar{position:absolute;inset:0;background:none;padding:0;pointer-events:none;display:block}
+  body[data-arr=col][data-view=split] #pv,body[data-arr=col][data-view=split] #mctr{position:absolute;top:calc(50% + 2px);transform:translateY(-50%);flex-direction:column;pointer-events:auto}
+  body[data-arr=col][data-view=split] #pv{left:8px}
+  body[data-arr=col][data-view=split] #mctr{right:8px}
+  body[data-arr=col][data-view=split] #dockbar button{min-width:46px}
+  #toast{bottom:calc(136px + env(safe-area-inset-bottom));width:max-content;font-size:14px}
+  body[data-tab=approach] #side>h2{display:none} /* the handle already shows the title */
+  /* quiz: question first, score last */
+  body[data-tab=quiz] #side{display:flex;flex-direction:column}
+  body[data-tab=quiz] #side>*{flex:none}
+  body[data-tab=quiz] #side>h2{display:none}
+  body[data-tab=quiz] #qcard{order:-1;padding:10px}
+  body[data-tab=quiz] #qcard .opts{margin:4px 0}
+  body[data-tab=quiz] #qm{align-self:flex-start}
+  #qcard .qhint{display:none}
+  #nq{position:sticky;bottom:0;width:100%;min-height:46px}
+}
+@media (max-width:359px){.brand span{display:none}}
+/* portrait tablets have room for all three planes */
+@media (min-width:600px) and (max-width:900px) and (min-height:501px){
+  body[data-arr=col] #dock .mv{display:block;border-right:1px solid #1d232c}
+  body[data-arr=col] #pv{display:none}
+  body[data-arr=col][data-view=split] #dock{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:minmax(0,1fr) auto}
+  body[data-arr=col][data-view=split] #dockbar{position:static;display:flex;grid-column:1/-1;background:#0b0e13;padding:4px 6px;pointer-events:auto}
+  body[data-arr=col][data-view=split] #mctr{position:static;transform:none;flex-direction:row}
+  body[data-arr=col][data-view=mri] #dock{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1.2fr) minmax(0,1fr) auto}
+  body[data-arr=col][data-view=mri] #dock .mv[data-p=ax],body[data-arr=col][data-view=mri] #dockbar{grid-column:1/-1}
+}
+@media (max-height:500px) and (min-width:500px){
+  header{height:44px;padding:0 calc(10px + env(safe-area-inset-right)) 0 calc(10px + env(safe-area-inset-left));gap:8px}
+  header button{min-height:34px}
+  .brand{display:none}
+  nav button{padding:4px 9px}
+  #q{flex:1 1 90px;width:90px;max-width:220px;min-height:34px;padding:4px 9px}
+  header .grow{display:none}
+  #vseg{margin-left:auto}
+  main{height:calc(100% - 44px);grid-template-columns:minmax(0,1fr) clamp(230px,34vw,310px);padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+  #center{grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+  body[data-view="3d"] #center,body[data-view=mri] #center{grid-template-columns:minmax(0,1fr)}
+  #dock{grid-template-rows:minmax(0,1fr) auto;border-top:0;border-left:1px solid var(--line)}
+  #dockbar{gap:4px;padding:3px 2px}
+  #dockbar button{min-width:32px;min-height:34px;padding:0 5px}
+  #side{padding:10px 12px calc(20px + env(safe-area-inset-bottom))}
+  #side h2{font-size:18px}
+  #tools button{width:40px;height:40px}
+  #layerbox,#views{bottom:54px;max-height:calc(100% - 62px);overflow:auto}
+  body[data-view=split] #stage{overflow:visible;z-index:5}
+  body[data-view=split] #layerbox,body[data-view=split] #views{left:calc(100% + 6px);right:auto;bottom:6px;width:330px;max-height:calc(100% - 12px)}
+}
 </style>
 </head>
 <body>
@@ -170,9 +326,11 @@ kbd{font-family:"JetBrains Mono",monospace;font-size:12px;background:var(--panel
 </div></div>
 <header>
   <div class="brand"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="12" fill="#ff6a4d"/><path d="M7 14c0-4 3-7 6-7s6 2 6 6c0 3-2 5-4 5-1.5 0-2-1-2-2 0-1.5 1-2 2-2" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg><span>Neuro atlas</span></div>
-  <nav id="tabs"><button data-t="anatomy" class="on">Anatomy</button><button data-t="approach">Approaches</button><button data-t="quiz">Quiz</button></nav>
+  <nav id="tabs"><button data-t="anatomy" class="on"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13c-1-5 2-9 7-9s8 3 8 7c0 3-2 5-5 5h-2v3M4 13c0 2 2 3 4 3"/></svg>Anatomy</button><button data-t="approach"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M11 1.5v5M11 15.5v5M1.5 11h5M15.5 11h5"/></svg>Approaches</button><button data-t="quiz"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8.5"/><path d="M8.6 8.6a2.5 2.5 0 114 2c-1 .7-1.6 1.200-1.600 2.200M11 16v.1"/></svg>Quiz</button></nav>
   <div class="grow"></div>
   <input id="q" type="search" placeholder="Search: putamen, Heschl, MCA…" aria-label="Search structures" autocomplete="off">
+  <div class="seg2" id="vseg" role="group" aria-label="What to show"><button data-w="3d">3D</button><button data-w="split" class="on">Both</button><button data-w="mri">MRI</button></div>
+  <button id="findBtn" aria-label="Search structures"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="7.500" cy="7.500" r="5" fill="none" stroke="currentColor" stroke-width="1.800"/><path d="M11.500 11.500L16 16" stroke="currentColor" stroke-width="1.800" stroke-linecap="round"/></svg></button>
   <button id="mriBtn" class="on" title="Show or hide the linked MRI">MRI</button>
   <button id="helpBtn" title="Controls and sources">?</button>
 </header>
@@ -184,12 +342,13 @@ kbd{font-family:"JetBrains Mono",monospace;font-size:12px;background:var(--panel
         <div id="pin"><svg width="1" height="1"><line id="pinline" stroke="#ffd34d" stroke-width="1.5"/></svg><div class="dot"></div><div class="lbl"></div></div>
         <div id="lms"></div><div id="tip"></div><div id="tip2" style="position:absolute;left:66px;top:16px;font-size:13px;color:#cdd5df;background:rgba(18,22,29,.82);padding:5px 10px;border-radius:8px;display:none"></div>
         <div class="float" id="tools">
-          <button data-m="select" class="on" title="Select (click a structure)"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M3 2l11 7-5 1-2 5z" fill="currentColor"/></svg></button>
-          <button data-m="hide" title="Hide on click"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M1 9s3-5 8-5 8 5 8 5-3 5-8 5-8-5-8-5z M3 15L15 3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
-          <button data-m="fade" title="Fade on click"><svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 2"/></svg></button>
-          <button data-m="isolate" title="Isolate on click"><svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="3.5" fill="currentColor"/><circle cx="9" cy="9" r="7" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".5"/></svg></button>
-          <button id="undoBtn" title="Undo (Ctrl+Z)"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M5 7h7a4 4 0 010 8H8M5 7l3-3M5 7l3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
-          <button id="allBtn" title="Show everything again"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M2 9a7 7 0 1014 0A7 7 0 002 9zm7-3v6m-3-3h6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+          <div id="mbar"><button data-pop="layerbox" aria-label="Layers and slices" aria-expanded="false"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.600" stroke-linejoin="round"><path d="M10 3l7 4-7 4-7-4zM3 10.500l7 4 7-4M3 14l7 4 7-4"/></svg></button><button data-pop="views" aria-label="Viewing direction and colours" aria-expanded="false"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.600" stroke-linejoin="round"><path d="M10 2.500l6.500 3.700v7.600L10 17.500l-6.500-3.700V6.200zM3.500 6.200L10 10l6.500-3.800M10 10v7.500"/></svg></button><button data-pop="modes" id="modeBtn" aria-label="What a tap does" aria-expanded="false"></button></div>
+          <div id="modes"><button data-m="select" class="on" title="Select (click a structure)"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M3 2l11 7-5 1-2 5z" fill="currentColor"/></svg><span class="tl">Select</span></button>
+          <button data-m="hide" title="Hide on click"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M1 9s3-5 8-5 8 5 8 5-3 5-8 5-8-5-8-5z M3 15L15 3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span class="tl">Hide</span></button>
+          <button data-m="fade" title="Fade on click"><svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 2"/></svg><span class="tl">Fade</span></button>
+          <button data-m="isolate" title="Isolate on click"><svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="3.5" fill="currentColor"/><circle cx="9" cy="9" r="7" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".5"/></svg><span class="tl">Isolate</span></button></div>
+          <button id="undoBtn" title="Undo (Ctrl+Z)" aria-label="Undo"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M5 7h7a4 4 0 010 8H8M5 7l3-3M5 7l3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+          <button id="allBtn" title="Show everything again" aria-label="Show everything again"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M2 9a7 7 0 1014 0A7 7 0 002 9zm7-3v6m-3-3h6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
         </div>
         <div class="float" id="views">
           <button data-v="A">Ant</button><button data-v="P">Post</button><button data-v="L">Left</button><button data-v="R">Right</button><button data-v="S">Sup</button><button data-v="I">Inf</button><button data-v="reset" title="Reset view">⟲</button>
@@ -203,19 +362,21 @@ kbd{font-family:"JetBrains Mono",monospace;font-size:12px;background:var(--panel
       </div>
     </div>
     <div id="dock">
-      <div class="mv" data-p="ax"><canvas></canvas><div class="hd"></div><div class="ctl"><button data-z="-">−</button><button data-z="+">+</button><button data-z="max" title="Enlarge">⤢</button></div></div>
-      <div class="mv" data-p="cor"><canvas></canvas><div class="hd"></div><div class="ctl"><button data-z="-">−</button><button data-z="+">+</button><button data-z="max" title="Enlarge">⤢</button></div></div>
-      <div class="mv" data-p="sag"><canvas></canvas><div class="hd"></div><div class="ctl"><button data-z="-">−</button><button data-z="+">+</button><button data-z="max" title="Enlarge">⤢</button></div></div>
-      <div id="dockbar"><span id="pv"><button data-pv="ax" class="on">Ax</button><button data-pv="cor">Cor</button><button data-pv="sag">Sag</button></span><button data-c="t1" class="on">T1</button><button data-c="t2">T2</button><label>Labels <input type="range" id="labA" min="0" max="100" value="30" aria-label="Label overlay opacity"></label></div>
+      <div class="mv" data-p="ax"><canvas></canvas><div class="hd"></div><div class="ctl"><button data-z="-">−</button><button data-z="+">+</button><button data-z="max" title="Enlarge">⤢</button></div><input type="range" class="sl" step="1" aria-label="Move through axial slices"></div>
+      <div class="mv" data-p="cor"><canvas></canvas><div class="hd"></div><div class="ctl"><button data-z="-">−</button><button data-z="+">+</button><button data-z="max" title="Enlarge">⤢</button></div><input type="range" class="sl" step="1" aria-label="Move through coronal slices"></div>
+      <div class="mv" data-p="sag"><canvas></canvas><div class="hd"></div><div class="ctl"><button data-z="-">−</button><button data-z="+">+</button><button data-z="max" title="Enlarge">⤢</button></div><input type="range" class="sl" step="1" aria-label="Move through sagittal slices"></div>
+      <div id="dockbar"><span id="pv"><button data-pv="ax" class="on">Ax</button><button data-pv="cor">Cor</button><button data-pv="sag">Sag</button></span><span id="mctr"><button data-c="t1" class="on">T1</button><button data-c="t2">T2</button><button id="labBtn" class="on" aria-label="Colour labels on the MRI">Labels</button><label>Labels <input type="range" id="labA" min="0" max="100" value="30" aria-label="Label overlay opacity"></label></span></div>
     </div>
   </div>
-  <aside id="side"></aside>
+  <section id="sheet"><div id="grip"><button id="gripTop" aria-label="Open or close the details panel"><b></b><span></span></button><div id="gripX"></div></div><aside id="side"></aside></section>
 </main>
 <div id="toast"></div>
 <dialog id="help">
   <h2>Controls and sources</h2>
-  <p><b>3D view.</b> Drag to rotate, right-drag or Shift-drag to pan, scroll or pinch to zoom. Click a structure to select it and send the MRI crosshair there. Double-click to focus. The slider peels skin → muscle → skull → brain → white matter → deep structures. Keys: <kbd>H</kbd> hide, <kbd>F</kbd> fade, <kbd>I</kbd> isolate, <kbd>Esc</kbd> deselect, <kbd>Ctrl Z</kbd> undo.</p>
-  <p><b>MRI.</b> Click or drag to move the crosshair, scroll to change slice, Ctrl-scroll or pinch to zoom, Shift-drag to pan, right-drag to change brightness and contrast, double-click to reset.</p>
+  <p class="mouse"><b>3D view.</b> Drag to rotate, right-drag or Shift-drag to pan, scroll or pinch to zoom. Click a structure to select it and send the MRI crosshair there. Double-click to focus. The slider peels skin → muscle → skull → brain → white matter → deep structures. Keys: <kbd>H</kbd> hide, <kbd>F</kbd> fade, <kbd>I</kbd> isolate, <kbd>Esc</kbd> deselect, <kbd>Ctrl Z</kbd> undo.</p>
+  <p class="mouse"><b>MRI.</b> Click or drag to move the crosshair, scroll to change slice, Ctrl-scroll or pinch to zoom, Shift-drag to pan, right-drag to change brightness and contrast, double-click to reset.</p>
+  <p class="touch"><b>3D view.</b> Drag to rotate, pinch to zoom, drag two fingers to move. Tap a structure to select it and send the MRI crosshair there; double-tap to zoom in on it. The buttons under the 3D view open the layers and slices, the viewing directions, and what a tap does (select, hide, fade or isolate).</p>
+  <p class="touch"><b>MRI.</b> Drag to move the crosshair, use the slider to change slice, pinch to zoom, double-tap to reset. On a phone, <b>3D / Both / MRI</b> picks what fills the screen, and the panel at the bottom swipes up for details.</p>
   <p><b>Data.</b> MRI (T1 MPRAGE and T2, 1 mm) and labels: SPL/PNL Brain Atlas, Surgical Planning Laboratory and Psychiatry Neuroimaging Laboratory, Brigham and Women's Hospital — one healthy volunteer. Resampled, cropped and intensity-normalised; surfaces built in your browser from the labels. Main arteries, dural sinuses, deep veins, falx, tentorium and cranial nerves III–XII: traced or modelled for this atlas on the same MRI. Skull, smaller arterial branches, orbital nerves and eye parts: BodyParts3D, © The Database Center for Life Science, licensed under CC Attribution 4.0 International — modified (simplified and fitted to this head, so expect 2–3 mm misfit; branches moved to follow the traced arteries). <a href="credits.html" target="_blank" rel="noopener">Full licence terms</a>.</p>
   <p><b>Reference.</b> Relationships, measurements and open approaches were checked against Rhoton AL Jr, <i>Cranial Anatomy and Surgical Approaches</i>. Facts are paraphrased with chapter and page; no text or figures are reproduced, and the atlas is not endorsed by the author or publisher.</p>
   <p class="note">For learning only, not for clinical use. Each structure’s card says whether it was segmented, traced, modelled or fitted.</p>

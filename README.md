@@ -12,6 +12,7 @@ An interactive 3D head-and-brain atlas for learning neurosurgical anatomy. It is
 - **Linked MRI:** T1 and T2 with a label overlay. Click on the MRI to select a structure, including the skull bones.
 - **Approaches:** 12 approaches (Kocher and Frazier EVD, transcallosal, pterional, retrosigmoid, telovelar, endonasal, STN/GPi/Vim DBS, amygdalohippocampectomy, supracerebellar infratentorial). Each is planned on this head using landmarks measured on the head itself. The skull-base and open approaches follow Rhoton; the EVD and DBS plans follow standard practice, because Rhoton does not cover them. Each has pass/fail checks and a list of every structure the trajectory crosses.
 - **Quiz:** name-it and find-it modes.
+- **Phones and tablets:** a touch layout with the 3D view and the linked MRI on one screen, a panel that swipes up for details, slice sliders, and pinch, pan and double-tap gestures. Touch devices fetch the 4 MB T2 scan only when it is asked for.
 
 ## Run it
 

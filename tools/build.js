@@ -7,7 +7,7 @@ const files = ['atlas.json', 'lab.png', 't1.png', 't2.png', 'bp3d.json', 'bp3d.p
 const total = files.reduce((s, f) => s + fs.statSync(path.join(R, 'dist/data', f)).size, 0);
 let html = rd('src/template.html');
 for (const [k, v] of Object.entries(parts)) html = html.replace(`/*${k}*/`, () => v);
-html = html.replace('<script id="src-kbold">', () => `<script>window.__MANIFEST=${JSON.stringify({ total })};</script>\n<script id="src-kbold">`);
+html = html.replace('<script id="src-kbold">', () => `<script>window.__MANIFEST=${JSON.stringify({ total, t2: fs.statSync(path.join(R, 'dist/data/t2.png')).size })};</script>\n<script id="src-kbold">`);
 fs.writeFileSync(path.join(R, 'dist/index.html'), html);
 const partB = fs.readFileSync(process.argv[2] || path.join(R, 'licenses/SLICER_LICENSE_PART_B.txt'), 'utf8');
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');

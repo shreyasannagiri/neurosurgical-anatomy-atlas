@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12161d">
 <title>Neurosurgical anatomy atlas</title>
 <meta name="claude:search" content="An interactive 3D neurosurgical anatomy atlas built from a real 3T MRI and an expert-labelled brain atlas, with the skull, arteries and nerves fitted around it. Rotate, peel and isolate gyri, nuclei, ventricles, vessels and skull bones, linked to real axial, coronal and sagittal MRI slices. Includes neurosurgical approach trajectories and an anatomy quiz, like a 3D anatomy app for neurosurgery.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -130,24 +131,9 @@ dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);bor
 dialog::backdrop{background:rgba(0,0,0,.6)}
 dialog h2{margin-top:0}
 kbd{font-family:"JetBrains Mono",monospace;font-size:12px;background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:1px 5px}
-@media(max-width:900px){
-  body{overflow:auto}
-  main{display:block;height:auto}
-  #center{border-right:0}
-  #stage{height:62vh}
-  #dock{height:auto;grid-template-columns:1fr;padding-bottom:46px}
-  .mv{aspect-ratio:1/1;display:none}
-  .mv.show{display:block}
-  #pv{display:inline-flex;gap:2px;margin-right:6px}
-  #q{width:100%}
-  header{height:auto;flex-wrap:wrap;padding:8px 10px}
-  .brand span{display:none}
-  #views{max-width:170px}
-  aside{padding-bottom:60px}
-}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
-#lms{position:absolute;inset:0;pointer-events:none}
+#lms{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .lmk{position:absolute;transform:translate(-4px,-4px);display:flex;align-items:center;gap:5px;font-size:12px;color:#e9edf3;white-space:nowrap;text-shadow:0 1px 2px #000,0 0 4px #000}
 .lmk.flip{flex-direction:row-reverse;transform:translate(calc(-100% + 4px),-4px)}
 .lmk i{width:8px;height:8px;border-radius:50%;background:#e9edf3;box-shadow:0 0 0 2px rgba(0,0,0,.6)}
@@ -159,6 +145,176 @@ kbd{font-family:"JetBrains Mono",monospace;font-size:12px;background:var(--panel
 .ck.ok .mk{background:rgba(70,200,140,.16);color:var(--ok)}
 .ck.no .mk{background:rgba(255,170,50,.18);color:#ffb648}
 .linkish{background:none;border:0;padding:0;min-height:0;color:var(--acc);text-decoration:underline;cursor:pointer;font:inherit}
+
+/* ---- pieces that only phones and tablets use ---- */
+#sheet{display:contents}
+#grip,#vseg,#findBtn,#mbar,#labBtn,.sl,.tl,nav svg,.touch{display:none}
+#modes,#mctr{display:contents}
+@media(pointer:coarse),(max-width:900px) and (min-height:501px),(max-width:499px),(max-height:500px) and (min-width:500px){
+  .touch{display:block}.mouse{display:none}
+  body{-webkit-tap-highlight-color:transparent;touch-action:manipulation;overscroll-behavior:none}
+  button{-webkit-user-select:none;user-select:none}
+  .sl{display:block;position:absolute;left:10px;right:10px;bottom:0;width:calc(100% - 20px);height:32px;margin:0;accent-color:var(--acc)}
+  .mv canvas{height:calc(100% - 32px)}
+  #dockbar{bottom:36px}
+  .vis,.it .e{min-height:40px;min-width:52px}
+  .it button.n,.sysrow .nm{min-height:44px}
+  .acts button,.seg2 button{min-height:40px}
+  .chip{padding:5px 10px}
+  button.chip{min-height:36px}
+  .opts button{min-height:46px}
+  .path .seg{min-height:38px}
+  .linkish{padding:8px 0}
+  input[type=range]{min-height:32px}
+  details summary{padding:8px 0}
+}
+@media (max-width:900px) and (min-height:501px),(max-width:499px),(max-height:500px) and (min-width:500px){
+  html,body{height:100%;overflow:hidden}
+  body{position:fixed;inset:0}
+  #load .box{padding:0 6px}#load h1{font-size:28px}
+  #mriBtn,.mv .ctl,#dockbar label,#pin .lbl{display:none}
+  #vseg{display:inline-flex;flex:none}
+  #vseg button{min-height:36px;padding:0 10px;font-weight:600}
+  #helpBtn{width:38px;height:38px;padding:0;flex:none}
+  #labBtn{display:block}
+  /* 3D tools: one bar, with pop-ups for layers, views and tap mode */
+  #mbar{display:contents}
+  #tools{left:8px;right:auto;top:auto;bottom:8px;flex-direction:row;gap:5px}
+  #tools button{width:44px;height:44px}
+  #modes{display:none;position:absolute;left:0;bottom:52px;gap:5px;background:rgba(18,22,29,.94);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:6px}
+  #modes.open{display:flex}
+  #modes button{width:62px;height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+  .tl{display:block;font-size:12px;line-height:1.1}
+  #views{display:none;top:auto;bottom:60px;left:8px;right:8px;max-width:360px;justify-content:flex-start;background:rgba(18,22,29,.94);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:6px;gap:5px}
+  #views.open{display:flex}
+  #views button{min-height:40px;min-width:44px;flex:1}
+  #views select{min-height:40px;flex:1 1 100%;border-radius:8px;padding:0 8px;font-size:16px}
+  #layerbox{display:none;left:8px;right:8px;transform:none;bottom:60px;width:auto;max-width:440px;background:rgba(18,22,29,.94);padding:4px 10px 8px}
+  #layerbox.open{display:flex}
+  #layerbox .row{flex-wrap:wrap;gap:4px 10px}
+  #layerbox input[type=range]{flex:1 1 100%;height:34px}
+  #layerbox .row:first-child{display:contents}
+  #layerbox #depth{order:-2;flex:none}
+  #layerticks{order:-1}
+  #layerbox label{min-height:32px}
+  #slicerow .seg2{flex:1 1 100%}
+  #slicerow .seg2 button{flex:1;min-height:38px;padding:4px 2px}
+  #tip2{left:8px!important;top:8px!important;font-size:12px!important}
+  .lmk{font-size:11px}
+  .lmk span{max-width:calc(100vw - 24px);overflow:hidden;text-overflow:ellipsis}
+  body[data-arr=row][data-view=split] .lmk span{max-width:46vw}
+  #dock{height:auto;border-top:1px solid var(--line);grid-template-columns:1fr;min-height:0}
+  #dock .mv{display:none;border-right:0}
+  #dock .mv.show{display:block}
+  #pv{display:flex;gap:4px}
+  #mctr{display:flex;gap:4px}
+  #dockbar{position:static;transform:none;display:flex;justify-content:center;gap:10px;background:#0b0e13;border:0;border-radius:0;padding:4px 6px}
+  #dockbar button{min-height:38px;min-width:38px;padding:0 7px;border-color:rgba(255,255,255,.1);background:rgba(18,22,29,.85)}
+  #dockbar button.on{background:var(--acc);border-color:var(--acc)}
+  body[data-view="3d"] #dock,body[data-view=mri] #stage{display:none}
+  dialog{max-height:86dvh;overflow:auto;padding:16px}
+  dialog form{position:sticky;bottom:-16px;background:var(--panel);padding:10px 0 6px}
+  dialog form button{width:100%;min-height:44px}
+  #side{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+}
+@media (max-width:900px) and (min-height:501px),(max-width:499px){
+  header{height:calc(50px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 10px 0 12px;gap:6px}
+  .brand{font-size:16px;gap:7px}
+  #findBtn{display:grid;place-items:center;width:38px;height:38px;padding:0;flex:none}
+  nav{position:fixed;left:0;right:0;bottom:0;z-index:20;height:calc(54px + env(safe-area-inset-bottom));padding:0 8px env(safe-area-inset-bottom);background:var(--panel);border-top:1px solid var(--line);gap:0}
+  nav button,nav button.on{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:0;background:none;font-size:12px;line-height:1.1;padding:0;color:var(--mute)}
+  nav button.on{color:var(--acc)}
+  nav svg{display:block}
+  main{display:block;position:relative;height:calc(100% - 104px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow:hidden}
+  #center{position:absolute;left:0;right:0;top:0;bottom:120px;border:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1.08fr) minmax(0,1fr)}
+  body[data-view="3d"] #center,body[data-view=mri] #center{grid-template-rows:minmax(0,1fr)}
+  /* the panel that swipes up */
+  #sheet{position:absolute;left:0;right:0;bottom:0;z-index:10;display:flex;flex-direction:column;background:var(--panel);border-top:1px solid var(--line);border-radius:16px 16px 0 0;transition:height .22s ease-out;overflow:hidden}
+  #sheet.drag{transition:none}
+  #grip{display:block;flex:none}
+  #gripTop{display:block;width:100%;border:0;border-radius:0;background:none;text-align:left;padding:8px 14px 9px;touch-action:none;position:relative;min-height:58px}
+  #gripTop::before{content:"";display:block;width:38px;height:4px;border-radius:3px;background:#465062;margin:0 auto 6px}
+  #gripTop b{display:block;font-size:16px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #gripTop span{display:block;font-size:13px;line-height:1.3;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #gripX:not(:empty){padding:0 14px 10px}
+  #gripX input{width:100%;height:34px;margin:0;accent-color:#40ebc8;display:block}
+  #gripX .acts{margin:2px 0 0;flex-wrap:nowrap}
+  #gripX .acts button{flex:1;padding:4px 6px;white-space:nowrap}
+  body:not([data-sheet=peek]) #gripX{display:none}
+  #sheet #q{display:none;width:auto;margin:0 14px 10px;min-height:44px;flex:none}
+  body[data-tab=anatomy] #sheet #q{display:block}
+  body.searching #selcard,body.searching #selcard+h3{display:none}
+  #side{flex:1;min-height:0;padding:4px 14px 24px;background:none}
+  #side>h2:first-child{margin-top:4px}
+  /* panel half open: 3D and MRI sit side by side above it */
+  body[data-arr=row][data-view=split] #center{grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+  body[data-arr=row][data-view=split] #dock{border-top:0;border-left:1px solid var(--line)}
+  body:not([data-sheet=peek])[data-view=split] #tools,body[data-arr=row][data-view=split] #labBtn{display:none}
+  body[data-arr=row][data-view=split] #dockbar{gap:3px;padding:4px 3px}
+  body[data-arr=row][data-view=split] #pv{flex:3;gap:3px;margin:0}
+  body[data-arr=row][data-view=split] #mctr{flex:2;gap:3px}
+  body[data-arr=row][data-view=split] #dockbar button{flex:1;min-width:0;padding:0}
+  /* short screens: side by side even while the panel is closed */
+  body[data-arr=row][data-sheet=peek][data-view=split] #stage{overflow:visible;z-index:11}
+  body[data-arr=row][data-sheet=peek][data-view=split] #tools{left:4px;right:4px;gap:3px}
+  body[data-arr=row][data-sheet=peek][data-view=split] #tools>button,body[data-arr=row][data-sheet=peek][data-view=split] #mbar button{flex:1;width:auto;min-width:0;height:42px}
+  body[data-arr=row][data-sheet=peek][data-view=split] #layerbox,body[data-arr=row][data-sheet=peek][data-view=split] #views{position:fixed;bottom:calc(60px + env(safe-area-inset-bottom))}
+  /* pop-ups open over the scan, so the 3D view they change stays visible */
+  body[data-arr=col][data-view=split] #stage{overflow:visible;z-index:5}
+  body[data-arr=col][data-view=split] #layerbox,body[data-arr=col][data-view=split] #views{top:calc(100% + 6px);bottom:auto}
+  body[data-arr=col][data-view=split] .mv .hd .at{display:none}
+  #dock{grid-template-rows:minmax(0,1fr) auto}
+  /* split view: the scan is square, so its buttons go in the empty margins */
+  body[data-arr=col][data-view=split] #dock{grid-template-rows:minmax(0,1fr)}
+  body[data-arr=col][data-view=split] #dockbar{position:absolute;inset:0;background:none;padding:0;pointer-events:none;display:block}
+  body[data-arr=col][data-view=split] #pv,body[data-arr=col][data-view=split] #mctr{position:absolute;top:calc(50% + 2px);transform:translateY(-50%);flex-direction:column;pointer-events:auto}
+  body[data-arr=col][data-view=split] #pv{left:8px}
+  body[data-arr=col][data-view=split] #mctr{right:8px}
+  body[data-arr=col][data-view=split] #dockbar button{min-width:46px}
+  #toast{bottom:calc(136px + env(safe-area-inset-bottom));width:max-content;font-size:14px}
+  body[data-tab=approach] #side>h2{display:none} /* the handle already shows the title */
+  /* quiz: question first, score last */
+  body[data-tab=quiz] #side{display:flex;flex-direction:column}
+  body[data-tab=quiz] #side>*{flex:none}
+  body[data-tab=quiz] #side>h2{display:none}
+  body[data-tab=quiz] #qcard{order:-1;padding:10px}
+  body[data-tab=quiz] #qcard .opts{margin:4px 0}
+  body[data-tab=quiz] #qm{align-self:flex-start}
+  #qcard .qhint{display:none}
+  #nq{position:sticky;bottom:0;width:100%;min-height:46px}
+}
+@media (max-width:359px){.brand span{display:none}}
+/* portrait tablets have room for all three planes */
+@media (min-width:600px) and (max-width:900px) and (min-height:501px){
+  body[data-arr=col] #dock .mv{display:block;border-right:1px solid #1d232c}
+  body[data-arr=col] #pv{display:none}
+  body[data-arr=col][data-view=split] #dock{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:minmax(0,1fr) auto}
+  body[data-arr=col][data-view=split] #dockbar{position:static;display:flex;grid-column:1/-1;background:#0b0e13;padding:4px 6px;pointer-events:auto}
+  body[data-arr=col][data-view=split] #mctr{position:static;transform:none;flex-direction:row}
+  body[data-arr=col][data-view=mri] #dock{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1.2fr) minmax(0,1fr) auto}
+  body[data-arr=col][data-view=mri] #dock .mv[data-p=ax],body[data-arr=col][data-view=mri] #dockbar{grid-column:1/-1}
+}
+@media (max-height:500px) and (min-width:500px){
+  header{height:44px;padding:0 calc(10px + env(safe-area-inset-right)) 0 calc(10px + env(safe-area-inset-left));gap:8px}
+  header button{min-height:34px}
+  .brand{display:none}
+  nav button{padding:4px 9px}
+  #q{flex:1 1 90px;width:90px;max-width:220px;min-height:34px;padding:4px 9px}
+  header .grow{display:none}
+  #vseg{margin-left:auto}
+  main{height:calc(100% - 44px);grid-template-columns:minmax(0,1fr) clamp(230px,34vw,310px);padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+  #center{grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+  body[data-view="3d"] #center,body[data-view=mri] #center{grid-template-columns:minmax(0,1fr)}
+  #dock{grid-template-rows:minmax(0,1fr) auto;border-top:0;border-left:1px solid var(--line)}
+  #dockbar{gap:4px;padding:3px 2px}
+  #dockbar button{min-width:32px;min-height:34px;padding:0 5px}
+  #side{padding:10px 12px calc(20px + env(safe-area-inset-bottom))}
+  #side h2{font-size:18px}
+  #tools button{width:40px;height:40px}
+  #layerbox,#views{bottom:54px;max-height:calc(100% - 62px);overflow:auto}
+  body[data-view=split] #stage{overflow:visible;z-index:5}
+  body[data-view=split] #layerbox,body[data-view=split] #views{left:calc(100% + 6px);right:auto;bottom:6px;width:330px;max-height:calc(100% - 12px)}
+}
 </style>
 </head>
 <body>
@@ -170,9 +326,11 @@ kbd{font-family:"JetBrains Mono",monospace;font-size:12px;background:var(--panel
 </div></div>
 <header>
   <div class="brand"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="12" fill="#ff6a4d"/><path d="M7 14c0-4 3-7 6-7s6 2 6 6c0 3-2 5-4 5-1.5 0-2-1-2-2 0-1.5 1-2 2-2" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg><span>Neuro atlas</span></div>
-  <nav id="tabs"><button data-t="anatomy" class="on">Anatomy</button><button data-t="approach">Approaches</button><button data-t="quiz">Quiz</button></nav>
+  <nav id="tabs"><button data-t="anatomy" class="on"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13c-1-5 2-9 7-9s8 3 8 7c0 3-2 5-5 5h-2v3M4 13c0 2 2 3 4 3"/></svg>Anatomy</button><button data-t="approach"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M11 1.5v5M11 15.5v5M1.5 11h5M15.5 11h5"/></svg>Approaches</button><button data-t="quiz"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8.5"/><path d="M8.6 8.6a2.5 2.5 0 114 2c-1 .7-1.6 1.200-1.600 2.200M11 16v.1"/></svg>Quiz</button></nav>
   <div class="grow"></div>
   <input id="q" type="search" placeholder="Search: putamen, Heschl, MCA…" aria-label="Search structures" autocomplete="off">
+  <div class="seg2" id="vseg" role="group" aria-label="What to show"><button data-w="3d">3D</button><button data-w="split" class="on">Both</button><button data-w="mri">MRI</button></div>
+  <button id="findBtn" aria-label="Search structures"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="7.500" cy="7.500" r="5" fill="none" stroke="currentColor" stroke-width="1.800"/><path d="M11.500 11.500L16 16" stroke="currentColor" stroke-width="1.800" stroke-linecap="round"/></svg></button>
   <button id="mriBtn" class="on" title="Show or hide the linked MRI">MRI</button>
   <button id="helpBtn" title="Controls and sources">?</button>
 </header>
@@ -184,12 +342,13 @@ kbd{font-family:"JetBrains Mono",monospace;font-size:12px;background:var(--panel
         <div id="pin"><svg width="1" height="1"><line id="pinline" stroke="#ffd34d" stroke-width="1.5"/></svg><div class="dot"></div><div class="lbl"></div></div>
         <div id="lms"></div><div id="tip"></div><div id="tip2" style="position:absolute;left:66px;top:16px;font-size:13px;color:#cdd5df;background:rgba(18,22,29,.82);padding:5px 10px;border-radius:8px;display:none"></div>
         <div class="float" id="tools">
-          <button data-m="select" class="on" title="Select (click a structure)"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M3 2l11 7-5 1-2 5z" fill="currentColor"/></svg></button>
-          <button data-m="hide" title="Hide on click"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M1 9s3-5 8-5 8 5 8 5-3 5-8 5-8-5-8-5z M3 15L15 3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
-          <button data-m="fade" title="Fade on click"><svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 2"/></svg></button>
-          <button data-m="isolate" title="Isolate on click"><svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="3.5" fill="currentColor"/><circle cx="9" cy="9" r="7" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".5"/></svg></button>
-          <button id="undoBtn" title="Undo (Ctrl+Z)"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M5 7h7a4 4 0 010 8H8M5 7l3-3M5 7l3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
-          <button id="allBtn" title="Show everything again"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M2 9a7 7 0 1014 0A7 7 0 002 9zm7-3v6m-3-3h6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+          <div id="mbar"><button data-pop="layerbox" aria-label="Layers and slices" aria-expanded="false"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.600" stroke-linejoin="round"><path d="M10 3l7 4-7 4-7-4zM3 10.500l7 4 7-4M3 14l7 4 7-4"/></svg></button><button data-pop="views" aria-label="Viewing direction and colours" aria-expanded="false"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.600" stroke-linejoin="round"><path d="M10 2.500l6.500 3.700v7.600L10 17.500l-6.500-3.700V6.200zM3.500 6.200L10 10l6.500-3.800M10 10v7.500"/></svg></button><button data-pop="modes" id="modeBtn" aria-label="What a tap does" aria-expanded="false"></button></div>
+          <div id="modes"><button data-m="select" class="on" title="Select (click a structure)"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M3 2l11 7-5 1-2 5z" fill="currentColor"/></svg><span class="tl">Select</span></button>
+          <button data-m="hide" title="Hide on click"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M1 9s3-5 8-5 8 5 8 5-3 5-8 5-8-5-8-5z M3 15L15 3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span class="tl">Hide</span></button>
+          <button data-m="fade" title="Fade on click"><svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 2"/></svg><span class="tl">Fade</span></button>
+          <button data-m="isolate" title="Isolate on click"><svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="3.5" fill="currentColor"/><circle cx="9" cy="9" r="7" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".5"/></svg><span class="tl">Isolate</span></button></div>
+          <button id="undoBtn" title="Undo (Ctrl+Z)" aria-label="Undo"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M5 7h7a4 4 0 010 8H8M5 7l3-3M5 7l3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+          <button id="allBtn" title="Show everything again" aria-label="Show everything again"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M2 9a7 7 0 1014 0A7 7 0 002 9zm7-3v6m-3-3h6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
         </div>
         <div class="float" id="views">
           <button data-v="A">Ant</button><button data-v="P">Post</button><button data-v="L">Left</button><button data-v="R">Right</button><button data-v="S">Sup</button><button data-v="I">Inf</button><button data-v="reset" title="Reset view">⟲</button>
@@ -203,25 +362,27 @@ kbd{font-family:"JetBrains Mono",monospace;font-size:12px;background:var(--panel
       </div>
     </div>
     <div id="dock">
-      <div class="mv" data-p="ax"><canvas></canvas><div class="hd"></div><div class="ctl"><button data-z="-">−</button><button data-z="+">+</button><button data-z="max" title="Enlarge">⤢</button></div></div>
-      <div class="mv" data-p="cor"><canvas></canvas><div class="hd"></div><div class="ctl"><button data-z="-">−</button><button data-z="+">+</button><button data-z="max" title="Enlarge">⤢</button></div></div>
-      <div class="mv" data-p="sag"><canvas></canvas><div class="hd"></div><div class="ctl"><button data-z="-">−</button><button data-z="+">+</button><button data-z="max" title="Enlarge">⤢</button></div></div>
-      <div id="dockbar"><span id="pv"><button data-pv="ax" class="on">Ax</button><button data-pv="cor">Cor</button><button data-pv="sag">Sag</button></span><button data-c="t1" class="on">T1</button><button data-c="t2">T2</button><label>Labels <input type="range" id="labA" min="0" max="100" value="30" aria-label="Label overlay opacity"></label></div>
+      <div class="mv" data-p="ax"><canvas></canvas><div class="hd"></div><div class="ctl"><button data-z="-">−</button><button data-z="+">+</button><button data-z="max" title="Enlarge">⤢</button></div><input type="range" class="sl" step="1" aria-label="Move through axial slices"></div>
+      <div class="mv" data-p="cor"><canvas></canvas><div class="hd"></div><div class="ctl"><button data-z="-">−</button><button data-z="+">+</button><button data-z="max" title="Enlarge">⤢</button></div><input type="range" class="sl" step="1" aria-label="Move through coronal slices"></div>
+      <div class="mv" data-p="sag"><canvas></canvas><div class="hd"></div><div class="ctl"><button data-z="-">−</button><button data-z="+">+</button><button data-z="max" title="Enlarge">⤢</button></div><input type="range" class="sl" step="1" aria-label="Move through sagittal slices"></div>
+      <div id="dockbar"><span id="pv"><button data-pv="ax" class="on">Ax</button><button data-pv="cor">Cor</button><button data-pv="sag">Sag</button></span><span id="mctr"><button data-c="t1" class="on">T1</button><button data-c="t2">T2</button><button id="labBtn" class="on" aria-label="Colour labels on the MRI">Labels</button><label>Labels <input type="range" id="labA" min="0" max="100" value="30" aria-label="Label overlay opacity"></label></span></div>
     </div>
   </div>
-  <aside id="side"></aside>
+  <section id="sheet"><div id="grip"><button id="gripTop" aria-label="Open or close the details panel"><b></b><span></span></button><div id="gripX"></div></div><aside id="side"></aside></section>
 </main>
 <div id="toast"></div>
 <dialog id="help">
   <h2>Controls and sources</h2>
-  <p><b>3D view.</b> Drag to rotate, right-drag or Shift-drag to pan, scroll or pinch to zoom. Click a structure to select it and send the MRI crosshair there. Double-click to focus. The slider peels skin → muscle → skull → brain → white matter → deep structures. Keys: <kbd>H</kbd> hide, <kbd>F</kbd> fade, <kbd>I</kbd> isolate, <kbd>Esc</kbd> deselect, <kbd>Ctrl Z</kbd> undo.</p>
-  <p><b>MRI.</b> Click or drag to move the crosshair, scroll to change slice, Ctrl-scroll or pinch to zoom, Shift-drag to pan, right-drag to change brightness and contrast, double-click to reset.</p>
+  <p class="mouse"><b>3D view.</b> Drag to rotate, right-drag or Shift-drag to pan, scroll or pinch to zoom. Click a structure to select it and send the MRI crosshair there. Double-click to focus. The slider peels skin → muscle → skull → brain → white matter → deep structures. Keys: <kbd>H</kbd> hide, <kbd>F</kbd> fade, <kbd>I</kbd> isolate, <kbd>Esc</kbd> deselect, <kbd>Ctrl Z</kbd> undo.</p>
+  <p class="mouse"><b>MRI.</b> Click or drag to move the crosshair, scroll to change slice, Ctrl-scroll or pinch to zoom, Shift-drag to pan, right-drag to change brightness and contrast, double-click to reset.</p>
+  <p class="touch"><b>3D view.</b> Drag to rotate, pinch to zoom, drag two fingers to move. Tap a structure to select it and send the MRI crosshair there; double-tap to zoom in on it. The buttons under the 3D view open the layers and slices, the viewing directions, and what a tap does (select, hide, fade or isolate).</p>
+  <p class="touch"><b>MRI.</b> Drag to move the crosshair, use the slider to change slice, pinch to zoom, double-tap to reset. On a phone, <b>3D / Both / MRI</b> picks what fills the screen, and the panel at the bottom swipes up for details.</p>
   <p><b>Data.</b> MRI (T1 MPRAGE and T2, 1 mm) and labels: SPL/PNL Brain Atlas, Surgical Planning Laboratory and Psychiatry Neuroimaging Laboratory, Brigham and Women's Hospital — one healthy volunteer. Resampled, cropped and intensity-normalised; surfaces built in your browser from the labels. Main arteries, dural sinuses, deep veins, falx, tentorium and cranial nerves III–XII: traced or modelled for this atlas on the same MRI. Skull, smaller arterial branches, orbital nerves and eye parts: BodyParts3D, © The Database Center for Life Science, licensed under CC Attribution 4.0 International — modified (simplified and fitted to this head, so expect 2–3 mm misfit; branches moved to follow the traced arteries). <a href="credits.html" target="_blank" rel="noopener">Full licence terms</a>.</p>
   <p><b>Reference.</b> Relationships, measurements and open approaches were checked against Rhoton AL Jr, <i>Cranial Anatomy and Surgical Approaches</i>. Facts are paraphrased with chapter and page; no text or figures are reproduced, and the atlas is not endorsed by the author or publisher.</p>
   <p class="note">For learning only, not for clinical use. Each structure’s card says whether it was segmented, traced, modelled or fitted.</p>
   <form method="dialog"><button>Close</button></form>
 </dialog>
-<script>window.__MANIFEST={"total":13512641};</script>
+<script>window.__MANIFEST={"total":13512641,"t2":4017783};</script>
 <script id="src-kbold">var KB_OLD={"skin":["Epidermis and dermis of the scalp and face.","Incision planning: keep the scalp flap base broad and the superficial temporal artery in the pedicle.",""],"muscle":["Temporalis muscle laterally and the posterior cervical muscles inferiorly.","In pterional approaches the temporalis is reflected inferiorly; interfascial dissection protects the frontal branch of the facial nerve.",""],"wm":["Myelinated axons of the centrum semiovale and corona radiata. Brighter than cortex on T1, darker on T2.","Deep white matter injury can sever projection fibres even when the overlying cortex is spared.",""],"sfg":["Dorsal frontal gyrus running alongside the interhemispheric fissure, lateral border is the superior frontal sulcus.","The posterior medial SFG contains the SMA; resection there causes SMA syndrome (transient contralateral akinesia, mutism if dominant).","Executive / motor planning"],"mfg":["Between the superior and inferior frontal sulci; contains the frontal eye field posteriorly.","Common transcortical corridor (e.g. MFG approach to the frontal horn) because it is relatively non-eloquent.",""],"ifg_op":["Posterior IFG, directly in front of the inferior precentral gyrus. With pars triangularis it forms Broca area in the dominant hemisphere.","Dominant-side injury causes expressive (Broca) aphasia; awake mapping is standard for nearby gliomas.","Expressive language (dominant)"],"ifg_tri":["Triangular middle part of the IFG between the ascending and horizontal rami of the Sylvian fissure.","Part of Broca area in the dominant hemisphere.","Expressive language (dominant)"],"ifg_orb":["Anterior-inferior IFG continuous with the orbital surface.","Relatively safe to traverse; used in transsylvian dissections of the anterior Sylvian fissure.",""],"precentral":["Primary motor cortex just anterior to the central sulcus. The \"hand knob\" is an omega-shaped bulge on axial images.","Injury causes contralateral weakness. Identify the central sulcus on axial MRI: the SFS meets the precentral sulcus, and the hand knob points posteriorly.","Contralateral motor weakness"],"orbitofrontal":["Orbital surface of the frontal lobe resting on the orbital roof.","Frequently contused in deceleration trauma. Retraction here in subfrontal approaches can injure olfactory tracts.",""],"rectus":["Straight gyrus on the medial orbital surface, lateral to it lies the olfactory sulcus.","Small resection of gyrus rectus is used to expose high-riding ACoA aneurysms.",""],"paracentral":["Medial continuation of the pre- and postcentral gyri around the top of the central sulcus.","Contains leg motor/sensory representation; parasagittal meningiomas here cause contralateral leg weakness.","Contralateral leg weakness"],"acc":["Medial limbic gyrus curving around the genu and body of the corpus callosum.","Cingulotomy target for intractable pain/OCD; the cingulate is traversed in the transcallosal approach.",""],"pcc":["Posterior cingulate and isthmus, continuing into the parahippocampal gyrus behind the splenium.","Part of the default mode network; posterior interhemispheric approaches to the pineal pass near it.",""],"postcentral":["Primary somatosensory cortex behind the central sulcus.","Injury causes contralateral sensory loss; phase reversal of SSEPs across the central sulcus confirms its location intraoperatively.","Contralateral sensory loss"],"spl":["Dorsal parietal cortex above the intraparietal sulcus.","Used as an entry for posterior transcortical approaches to the atrium (superior parietal lobule approach).",""],"smg":["Anterior inferior parietal lobule capping the posterior Sylvian ramus.","Dominant-side injury: conduction aphasia (arcuate fasciculus runs deep to it).","Conduction aphasia (dominant)"],"angular":["Posterior inferior parietal lobule capping the end of the superior temporal sulcus.","Dominant-side lesion: Gerstmann syndrome (agraphia, acalculia, finger agnosia, left–right confusion).","Gerstmann syndrome (dominant)"],"precuneus":["Medial parietal cortex between the paracentral lobule and the parieto-occipital sulcus.","Retracted in the posterior interhemispheric approach.",""],"stg":["Upper temporal gyrus below the Sylvian fissure. Its posterior part in the dominant hemisphere is Wernicke area.","Dominant posterior STG injury: receptive (Wernicke) aphasia. Anterior temporal lobectomy keeps resection of the dominant STG minimal.","Receptive language (dominant, posterior)"],"heschl":["Primary auditory cortex on the superior temporal plane, deep in the Sylvian fissure.","Unilateral injury is usually well tolerated because of bilateral auditory projections.",""],"mtg":["Between the superior and inferior temporal sulci.","The MTG is the classic transcortical corridor to the temporal horn (e.g. for selective amygdalohippocampectomy).",""],"itg":["Inferolateral temporal gyrus.","Subtemporal approaches elevate the ITG and fusiform gyri off the middle fossa floor; watch the vein of Labbé.",""],"fusiform":["Occipitotemporal gyrus between the occipitotemporal and collateral sulci.","Face and word recognition areas; bilateral injury causes prosopagnosia.",""],"parahip":["Medial temporal gyrus lateral to the midbrain; its anterior hook is the uncus.","Uncal herniation over the tentorial edge compresses CN III (blown pupil) and the cerebral peduncle.","Memory (with hippocampus)"],"tpole":["Anterior tip of the temporal lobe in the middle cranial fossa.","Removed in standard anterior temporal lobectomy (typically up to 3.5 cm dominant, 4.5–5 cm non-dominant).",""],"cuneus":["Medial occipital wedge between the parieto-occipital and calcarine sulci.","Contains the upper bank of the calcarine cortex (lower contralateral visual field).",""],"lingual":["Medial occipital gyrus below the calcarine sulcus.","Contains the lower bank of V1 (upper contralateral visual field quadrant).",""],"latocc":["Lateral occipital convexity.","Occipital approaches here risk a contralateral homonymous field defect if the optic radiation or V1 is breached.",""],"v1":["Primary visual cortex lining both banks of the calcarine fissure.","Injury causes a contralateral homonymous hemianopia, often with macular sparing from dual blood supply.","Contralateral hemianopia"],"insula":["Cortex hidden at the floor of the Sylvian fissure, covered by the frontal, parietal and temporal opercula.","Insular gliomas are approached transsylvian or transcortical; lenticulostriate arteries limit the medial resection margin.","Lenticulostriate stroke risk"],"caudate_h":["Caudate head forming the lateral wall of the frontal horn.","The caudate head bulges into the frontal horn; its atrophy (boxcar ventricles) is a sign of Huntington disease. Catheters that drift laterally from Kocher point end up here.",""],"putamen":["Lateral part of the lentiform nucleus, separated from the insula by the external capsule, claustrum and extreme capsule.","Most common site of hypertensive haemorrhage (lenticulostriate arteries).",""],"gpe":["Outer segment of the pallidum, medial to the putamen; T2 dark from iron.","Part of the indirect pathway of the basal ganglia.",""],"gpi":["Inner pallidal segment, the main basal ganglia output nucleus.","DBS target for dystonia and Parkinson disease; target sits ~2–3 mm anterior to the MCP, 19–21 mm lateral, 4–5 mm below the AC–PC line. Optic tract lies just below.",""],"thal_ant":["Anterior thalamic nucleus, part of the Papez circuit, receives the mammillothalamic tract.","DBS target for refractory focal epilepsy (SANTE trial).",""],"thal_md":["Large medial thalamic nucleus projecting to prefrontal cortex.","Bilateral paramedian thalamic infarcts (artery of Percheron) cause hypersomnolence and memory loss.",""],"thal_vl":["Ventral lateral nucleus including VIM, the cerebellothalamic relay.","VIM is the DBS / focused ultrasound target for essential tremor: ~14–15 mm lateral to midline (or 11 mm lateral to the 3rd ventricle wall), ~25% of AC–PC length anterior to PC.",""],"thal_vp":["Ventral posterior nuclei, the somatosensory relay (VPL body, VPM face).","Stimulation that is too posterior from a VIM electrode produces paraesthesias; Dejerine–Roussy pain follows VP infarcts.",""],"pulvinar":["Posterior thalamic pole overhanging the quadrigeminal cistern.","Visible from the supracerebellar infratentorial approach above the pineal region.",""],"stn":["Small lens-shaped nucleus below the thalamus and above the substantia nigra.","DBS target for Parkinson disease: ~12 mm lateral, 2–3 mm posterior to MCP, 4 mm below AC–PC. On T2 it is dark and sits just anterolateral to the red nucleus.",""],"rednuc":["Round iron-rich nucleus in the midbrain tegmentum, very dark on T2.","Used as an internal landmark for STN targeting (STN lies anterolateral to its anterior border).",""],"sn":["Pigmented band dorsal to the cerebral peduncle.","Dopaminergic loss here causes Parkinson disease; a DBS lead that is too deep enters the SN.",""],"hypothal":["Floor and lower walls of the third ventricle.","Hypothalamic injury (e.g. craniopharyngioma resection) causes diabetes insipidus, hyperphagia and thermoregulatory failure.","Endocrine / autonomic"],"mamm":["Paired nuclei at the posterior hypothalamus where the fornices end.","Atrophy in Wernicke–Korsakoff syndrome. Endoscopic third ventriculostomy perforates the floor just anterior to them.",""],"amyg":["Almond-shaped nucleus in the anteromedial temporal lobe, anterior to the hippocampal head and temporal horn tip.","Resected in amygdalohippocampectomy for mesial temporal sclerosis.",""],"hippo":["Curved grey matter structure in the floor and medial wall of the temporal horn.","Mesial temporal sclerosis: atrophy and T2/FLAIR hyperintensity. Bilateral injury causes profound anterograde amnesia.","Memory"],"claustrum":["Thin grey sheet between the external and extreme capsules.","Marks the lateral border of the lentiform nucleus region during insular resection.",""],"accumbens":["Ventral striatum where the caudate head and putamen meet below the anterior limb of the internal capsule.","Investigational DBS target for addiction and depression.",""],"cc_body":["Main commissural trunk forming the roof of the lateral ventricles.","Transcallosal approach: a 2 cm callosotomy in the anterior body (in front of the foramen of Monro) gives access to the lateral and third ventricles with little deficit.",""],"fornix":["Arching output tract of the hippocampus running under the corpus callosum to the mammillary bodies.","The fornix forms the anterior–superior border of the foramen of Monro; bilateral injury during colloid cyst surgery causes severe memory loss.","Memory (bilateral)"],"ac":["Compact commissure crossing in front of the fornix columns; origin of the AC–PC stereotactic coordinate system.","Stereotactic coordinates are given relative to the AC–PC line and the mid-commissural point (MCP).",""],"septum":["Thin membrane between the frontal horns, from the corpus callosum to the fornix.","Endoscopic septostomy links isolated lateral ventricles; the septal vein runs on it to the foramen of Monro.",""],"lv_body":["Body of the lateral ventricle above the thalamus, under the corpus callosum.","Choroid plexus and the thalamostriate vein lie along its floor.",""],"lv_temp":["Inferior horn in the temporal lobe, with the hippocampus in its floor.","Dilated temporal horns are an early sign of hydrocephalus. Entry point for amygdalohippocampectomy.",""],"v3":["Midline slit between the thalami; floor is the hypothalamus.","Endoscopic third ventriculostomy fenestrates the floor between the mammillary bodies and the infundibular recess.",""],"aqueduct":["Narrow channel through the midbrain linking the third and fourth ventricles.","Aqueductal stenosis causes triventricular hydrocephalus, treated by ETV.",""],"v4":["Tent-shaped cavity between the pons/medulla and the cerebellum.","Floor = facial colliculus, hypoglossal and vagal trigones; telovelar approach opens it without splitting the vermis.",""],"tectum":["Superior and inferior colliculi forming the roof of the midbrain behind the aqueduct.","Pineal tumours compress the superior colliculus: Parinaud syndrome (upgaze palsy).","Vertical gaze"],"tegmentum":["Central midbrain containing CN III/IV nuclei, red nucleus and reticular formation.","Brainstem — no-go zone; entry only via defined safe zones in cavernoma surgery.","Catastrophic (coma, CN palsies)"],"pons":["Ventral pons with transverse pontocerebellar fibres; the basilar artery lies in front.","Brainstem — no-go zone. Diffuse midline gliomas are not resected.","Catastrophic"],"medulla":["Lower brainstem with pyramids, olives and lower cranial nerve nuclei.","Tonsillar herniation compresses the medulla (respiratory arrest).","Respiratory / cardiovascular arrest"],"cb_wm":["Branching core white matter of the cerebellum.","",""],"vermis":["Midline cerebellum.","Vermian splitting can cause cerebellar mutism (especially in children); telovelar approach avoids it.","Truncal ataxia / mutism"],"cb_ctx":["Folia of the cerebellar hemispheres.","Hemisphere injury causes ipsilateral limb ataxia; this is usually well tolerated in tumour resection.","Ipsilateral ataxia"],"dentate":["Largest deep cerebellar nucleus, wavy and T2 dark.","Origin of the dentatorubrothalamic tract — the tremor pathway targeted at VIM.",""],"tonsil":["Inferomedial cerebellar lobule above the foramen magnum.","Chiari I malformation: tonsils >5 mm below the foramen magnum.",""],"pit_a":["Adenohypophysis in the sella turcica.","Endoscopic endonasal transsphenoidal surgery reaches it through the sphenoid sinus.",""],"pit_p":["Neurohypophysis with the characteristic T1 \"bright spot\".","Loss of the bright spot is seen in central diabetes insipidus.",""],"stalk":["Stalk joining the hypothalamus to the pituitary.","Stalk injury causes the triphasic response (DI → SIADH → DI).",""],"chiasm":["Crossing of nasal retinal fibres above the diaphragma sellae.","Compression from below causes bitemporal hemianopia.","Bitemporal hemianopia"],"optnerve":["From the globe through the optic canal to the chiasm.","Unroofing the optic canal (anterior clinoidectomy) mobilises it in paraclinoid aneurysm surgery.","Monocular blindness"],"opttract":["From chiasm around the cerebral peduncle to the lateral geniculate body.","Lies just under the GPi — inferior GPi stimulation produces phosphenes.","Contralateral homonymous hemianopia"],"pineal":["Midline gland above the tectum, often calcified in adults.","Pineal region approaches: supracerebellar infratentorial or occipital transtentorial.",""],"cn3":["Exits the interpeduncular fossa between PCA and SCA, runs to the cavernous sinus.","PComm aneurysm or uncal herniation compress it: ptosis, \"down and out\" eye, fixed dilated pupil.","Ptosis / mydriasis"],"cn5":["Large nerve leaving the mid-lateral pons toward Meckel cave.","Microvascular decompression for trigeminal neuralgia (usually SCA compression) via a retrosigmoid craniotomy.","Facial numbness"],"cn6":["From the pontomedullary junction up the clivus through Dorello canal.","Long intracranial course makes it a false-localising sign with raised ICP.","Lateral gaze palsy"],"ica":["Ascends through the petrous bone and cavernous sinus, then bifurcates into ACA and MCA.","Opticocarotid and carotid-oculomotor windows are the working corridors in pterional surgery.","Massive stroke / haemorrhage"],"mca":["M1 runs laterally to the limen insulae, M2 branches over the insula, M3/M4 exit the Sylvian fissure.","Lenticulostriate perforators from M1 supply the internal capsule — preserve them.","Contralateral hemiplegia / aphasia"],"aca":["A1 crosses over the optic chiasm; A2 ascends in front of the genu; pericallosal artery runs on the corpus callosum.","Both pericallosal arteries are encountered on the callosum in the transcallosal approach.","Contralateral leg weakness"],"acom":["Joins the two A1 segments above the chiasm.","Most common site of intracranial aneurysms.",""],"pcom":["Links ICA and PCA; CN III runs just below it.","PComm aneurysm presents with a painful pupil-involving CN III palsy.",""],"basilar":["Formed by the vertebrals at the pontomedullary junction, runs in the prepontine cistern.","Basilar thrombosis is catastrophic; basilar tip aneurysms are reached via pterional/orbitozygomatic or subtemporal approaches.","Catastrophic"],"vert":["Enters through the foramen magnum and joins its partner to form the basilar artery.","At C1 the V3 segment lies on the posterior arch — limit lateral bone removal in Chiari decompression to ~1.5 cm from midline.",""],"pca":["Wraps around the midbrain in the ambient cistern to supply the occipital lobe.","Compressed in transtentorial herniation → occipital infarction.","Contralateral hemianopia"],"sca":["Runs around the upper pons below CN III; often the offending vessel in trigeminal neuralgia.","",""],"pica":["Loops around the medulla and over the cerebellar tonsil.","Seen on opening the cisterna magna; tonsillar loops must be protected in Chiari surgery.","Lateral medullary syndrome"],"tent":["Dural tent separating the cerebrum from the cerebellum; its free edge forms the incisura around the midbrain.","Transtentorial herniation of the uncus occurs over the free edge.",""],"bone":["Inner and outer tables of the calvarium and skull base. Signal void on MRI.","Burr holes go through both tables; the inner table is often more irregular, so craniotome footplates must stay in the epidural plane.",""]};
 </script>
 <script id="src-kb">// Knowledge base: systems, names, colours, descriptions and surgical approaches.
@@ -713,11 +874,17 @@ const SYSI = {}; KB.SYS.forEach((s, i) => SYSI[s[0]] = i);
 const MAN = window.__MANIFEST || {};
 let toastT; function toast(m) { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => t.style.display = 'none', 3200); }
 
+// ---------------- device ----------------
+// Same media queries as the stylesheet: a phone or portrait tablet, a phone on its side, any touch screen.
+const mqPort = matchMedia('(max-width:900px) and (min-height:501px),(max-width:499px)'), mqLand = matchMedia('(max-height:500px) and (min-width:500px)'), mqTouch = matchMedia('(pointer:coarse)');
+const isPort = () => mqPort.matches, isSmall = () => mqPort.matches || mqLand.matches;
+const LITE = isSmall() || mqTouch.matches, TAP = LITE ? 'Tap' : 'Click';
+
 // ---------------- state ----------------
 const S = {
   structs: [], byKey: new Map(), byLab: [], sel: null, hover: null, cross: [0, 0, 0], depth: 3, ghostPeel: true,
   colour: 'natural', iso: null, ov: new Map(), undo: [], tool: 'select', tab: 'anatomy', open: new Set(), query: '',
-  contrast: 't1', labA: 0.3, slice: 'off', sliceMri: true, appr: null, apprDepth: 0, keyhole: true,
+  contrast: 't1', labA: 0.3, view: 'split', sheet: 'peek', slice: 'off', sliceMri: true, appr: null, apprDepth: 0, keyhole: true,
   quiz: { mode: 'name', pool: 'cortex', cur: null, answered: false, score: 0, n: 0, streak: 0, best: 0 }
 };
 try { const q = JSON.parse(localStorage.getItem('neuroatlas') || '{}'); if (q.best) S.quiz.best = q.best; } catch (e) { }
@@ -725,7 +892,7 @@ const saveQ = () => { try { localStorage.setItem('neuroatlas', JSON.stringify({ 
 
 // ---------------- loading ----------------
 const lbar = $('#lbar'), lmsg = $('#lmsg');
-const prog = { got: {}, total: MAN.total || 1, meshes: 0, meshTotal: 1 };
+const prog = { got: {}, total: (MAN.total || 1) - (LITE ? MAN.t2 || 0 : 0), meshes: 0, meshTotal: 1 };
 function showProg(msg) {
   const b = Object.values(prog.got).reduce((a, c) => a + c, 0);
   const f = 0.75 * Math.min(1, b / prog.total) + 0.25 * (prog.meshes / prog.meshTotal);
@@ -819,8 +986,11 @@ function camVecs() {
   const eye = add(c.t, mul(d, c.dist)), fwd = mul(d, -1), right = norm(cross(fwd, [0, 0, 1])), up = cross(right, fwd);
   return { eye, fwd, right, up };
 }
+function tanFov() { return Math.tan(15 * Math.PI / 180) * Math.max(1, 1.08 / (G.W / G.H)); }
+const panK = dist => 2 * tanFov() * dist / (cv.clientHeight || 1); // mm per screen pixel at the target
 function resize() {
-  const r = cv.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
+  const r = cv.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2) * (G.touching && G.slow ? 0.6 : 1);
+  if (r.width < 2 || r.height < 2) return;
   const W = Math.max(1, Math.round(r.width * dpr)), H = Math.max(1, Math.round(r.height * dpr));
   if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; G.need = true; }
   G.W = W; G.H = H;
@@ -880,13 +1050,17 @@ function mode(s) { // 0 hidden, 1 ghost, 2 solid
 function pushUndo() { S.undo.push({ ov: new Map(S.ov), iso: S.iso ? new Set(S.iso) : null, depth: S.depth }); if (S.undo.length > 60) S.undo.shift(); }
 function undo() { const u = S.undo.pop(); if (!u) { toast('Nothing to undo'); return; } S.ov = u.ov; S.iso = u.iso; S.depth = u.depth; $('#depth').value = S.depth; afterVis(); }
 function setOv(keys, m) { pushUndo(); for (const k of keys) S.ov.set(k, m); afterVis(); }
-function isolate(keys) { pushUndo(); S.iso = new Set(keys); afterVis(); toast('Isolated. Use “Show everything” or Ctrl Z to bring the rest back.'); }
+function isolate(keys) { pushUndo(); S.iso = new Set(keys); afterVis(); toast(LITE ? 'Isolated. Tap undo or the + button to bring the rest back.' : 'Isolated. Use “Show everything” or Ctrl Z to bring the rest back.'); }
 function showAll() { pushUndo(); S.ov.clear(); S.iso = null; afterVis(); }
 function afterVis() { renderTicks(); G.need = true; schedule(); if (S.tab === 'anatomy') renderTree(); }
 
 // ---------------- rendering ----------------
 let raf = 0; function schedule() { if (!raf) raf = requestAnimationFrame(frame); }
-function frame() { raf = 0; resize(); if (G.need) { G.need = false; draw(); } placePin(); placeLandmarks(); }
+function frame() {
+  raf = 0;
+  // if this device cannot keep up while a finger is moving, draw fewer pixels until it lifts
+  if (G.touching && !G.slow) { const now = performance.now(), dt = now - (G.lastF || 0); G.lastF = now; if (dt < 400) { G.ema = (G.ema || 16) * 0.8 + dt * 0.2; if (++G.nF > 12 && G.ema > 45) G.slow = true; } }
+  resize(); if (G.need) { G.need = false; draw(); } placePin(); placeLandmarks(); }
 function placeLandmarks() {
   const box = $('#lms'); const a = S.appr;
   if (!a || !S.showLm || S.tab !== 'approach') { box.innerHTML = ''; return; }
@@ -904,8 +1078,8 @@ function placeLandmarks() {
     const w = 7 * it.name.length + 14; let ly = q[1];
     for (let k = 0; k < 8 && placed.some(r => Math.abs(r[1] - ly) < 15 && q[0] < r[0] + r[2] && q[0] + w > r[0]); k++) ly += 15;
     placed.push([q[0], ly, w]);
-    const flip = q[0] + w > box.clientWidth - 4 && q[0] - w > 4;
-    return `<div class="lmk ${it.cls} ${flip ? 'flip' : ''}" style="left:${q[0]}px;top:${q[1]}px"><i></i><span style="transform:translateY(${ly - q[1]}px)">${esc(it.name)}</span></div>`;
+    const over = q[0] + w - box.clientWidth + 4, flip = over > 0 && q[0] - w > 4, sx = over > 0 && !flip ? -Math.min(over, q[0]) : 0;
+    return `<div class="lmk ${it.cls} ${flip ? 'flip' : ''}" style="left:${q[0]}px;top:${q[1]}px"><i></i><span style="transform:translate(${sx}px,${ly - q[1]}px)">${esc(it.name)}</span></div>`;
   }).join('');
 }
 function lights(v) {
@@ -929,7 +1103,7 @@ function sliceClip(v) {
 }
 function draw() {
   const v = camVecs(); G.eye = v.eye;
-  const asp = G.W / G.H, proj = perspective(30 * Math.PI / 180, asp, 10, 3000), view = lookAt(v.eye, G.cam.t, [0, 0, 1]);
+  const asp = G.W / G.H, proj = perspective(2 * Math.atan(tanFov()), asp, 10, 3000), view = lookAt(v.eye, G.cam.t, [0, 0, 1]);
   G.vp = mmul(proj, view); G.view = view; G.proj = proj;
   G.clip = sliceClip(v);
   gl.viewport(0, 0, G.W, G.H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -1035,7 +1209,7 @@ function ensurePick() {
   gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, G.pickDB); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   G.pickW = W; G.pickH = H;
 }
-function pick(px, py) { // css px
+function pick(px, py, touch) { // css px; a touch also catches thin vessels and nerves right beside the finger
   if (!G.vp) return null;
   ensurePick(); const r = cv.getBoundingClientRect();
   gl.bindFramebuffer(gl.FRAMEBUFFER, G.pickFB); gl.viewport(0, 0, G.pickW, G.pickH);
@@ -1044,15 +1218,21 @@ function pick(px, py) { // css px
   const list = S.structs.filter(s => s.mesh && mode(s) === 2);
   const any = list.length ? list : S.structs.filter(s => s.mesh && mode(s) === 1);
   any.forEach((s, i) => { const id = i + 1; gl.uniform3f(PP.u.uId, (id & 255) / 255, ((id >> 8) & 255) / 255, ((id >> 16) & 255) / 255); cutUniforms(PP.u, s.layer <= 2); gl.bindVertexArray(s.mesh.vao); gl.drawElements(gl.TRIANGLES, s.mesh.n, s.mesh.type, 0); });
-  const x = Math.floor(px / r.width * G.pickW), y = Math.floor((1 - py / r.height) * G.pickH), out = new Uint8Array(4);
-  gl.readPixels(clamp(x, 0, G.pickW - 1), clamp(y, 0, G.pickH - 1), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, out);
+  const k = G.pickW / r.width, x = clamp(Math.floor(px * k), 0, G.pickW - 1), y = clamp(Math.floor((1 - py / r.height) * G.pickH), 0, G.pickH - 1);
+  const R = touch ? Math.round(14 * k) : 0, n = 2 * R + 1, out = new Uint8Array(4 * n * n);
+  gl.readPixels(x - R, y - R, n, n, gl.RGBA, gl.UNSIGNED_BYTE, out);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindVertexArray(null);
   gl.viewport(0, 0, G.W, G.H);
-  const id = out[0] + (out[1] << 8) + (out[2] << 16);
-  return id ? any[id - 1] : null;
+  const at = i => { const id = out[i] + (out[i + 1] << 8) + (out[i + 2] << 16); return id ? any[id - 1] || null : null; };
+  const mid = at(4 * (R * n + R)), thin = s => s.sys === 'artery' || s.sys === 'nerve' || s.sys === 'vein';
+  const goal = S.tab === 'quiz' && S.quiz.mode === 'find' && S.quiz.cur, near = s => goal ? thin(s) === thin(goal) : thin(s); // in the quiz, favour the kind of structure asked for
+  if (!touch || (mid && near(mid))) return mid;
+  let best = null, bd = 1e9; const lim = (mid ? 6 : 14) * k;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const d = Math.hypot(i - R, j - R); if (d > lim || d >= bd) continue; const s = at(4 * (j * n + i)); if (s && (!mid || near(s))) { best = s; bd = d; } }
+  return best || mid;
 }
 function rayAt(px, py) {
-  const r = cv.getBoundingClientRect(), v = camVecs(), tn = Math.tan(15 * Math.PI / 180), asp = r.width / r.height;
+  const r = cv.getBoundingClientRect(), v = camVecs(), tn = tanFov(), asp = r.width / r.height;
   const u = (px / r.width) * 2 - 1, w = 1 - (py / r.height) * 2;
   return { o: v.eye, d: norm(add(v.fwd, add(mul(v.right, u * asp * tn), mul(v.up, w * tn)))) };
 }
@@ -1073,6 +1253,11 @@ function hitMesh(s, ray) {
     }
   }
   return best < Infinity ? add(ray.o, mul(ray.d, best)) : null;
+}
+function nearestPoint(s, ray) { // tap landed beside a thin structure: use its closest vertex to the line of sight
+  const p = s.mesh.pos; let b = 1e9, bi = -1;
+  for (let i = 0; i < p.length; i += 3) { const q = [p[i] - ray.o[0], p[i + 1] - ray.o[1], p[i + 2] - ray.o[2]], t = dot(q, ray.d), d = len(sub(q, mul(ray.d, t))) + t * 0.002; if (d < b) { b = d; bi = i; } }
+  return bi < 0 ? null : [p[bi], p[bi + 1], p[bi + 2]];
 }
 function anchorOf(s) {
   if (s.anchor) return s.anchor;
@@ -1103,27 +1288,30 @@ function placePin() {
   cv.addEventListener('contextmenu', e => e.preventDefault());
   cv.addEventListener('pointerdown', e => {
     cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
-    drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, yaw: G.cam.yaw, pitch: G.cam.pitch, t: G.cam.t.slice(), dist: G.cam.dist, pan: e.shiftKey || e.button === 2 || e.button === 1, moved: 0, pinch: null };
+    drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, yaw: G.cam.yaw, pitch: G.cam.pitch, t: G.cam.t.slice(), dist: G.cam.dist, touch: e.pointerType !== 'mouse', pan: e.shiftKey || e.button === 2 || e.button === 1, moved: 0, pinch: null };
+    cancelAnimationFrame(camAnim); if (drag.touch) { G.touching = true; G.lastF = 0; G.nF = 0; G.ema = 16; }
     if (pts.size === 2) { const [a, b] = [...pts.values()]; drag.pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), dist: G.cam.dist, mx: (a[0] + b[0]) / 2, my: (a[1] + b[1]) / 2, t: G.cam.t.slice() }; }
   });
   cv.addEventListener('pointermove', e => {
     if (pts.has(e.pointerId)) pts.set(e.pointerId, [e.clientX, e.clientY]);
     if (!drag) { const now = performance.now(); if (now - hoverT > 70 && e.pointerType === 'mouse') { hoverT = now; const r = cv.getBoundingClientRect(); const s = pick(e.clientX - r.left, e.clientY - r.top); if (s !== S.hover) { S.hover = s; G.need = true; schedule(); } const tip = $('#tip'); if (s) { tip.style.display = 'block'; tip.textContent = s.full; tip.style.left = (e.clientX - r.left + 14) + 'px'; tip.style.top = (e.clientY - r.top + 12) + 'px'; } else tip.style.display = 'none'; } return; }
     $('#tip').style.display = 'none';
-    if (drag.pinch && pts.size === 2) { const [a, b] = [...pts.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); G.cam.dist = clamp(drag.pinch.dist * drag.pinch.d / Math.max(d, 1), 60, 1200); const v = camVecs(), k = G.cam.dist / 700; G.cam.t = add(drag.pinch.t, add(mul(v.right, -((a[0] + b[0]) / 2 - drag.pinch.mx) * k), mul(v.up, ((a[1] + b[1]) / 2 - drag.pinch.my) * k))); drag.moved = 99; G.need = true; schedule(); return; }
+    if (drag.pinch && pts.size === 2) { const [a, b] = [...pts.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); G.cam.dist = clamp(drag.pinch.dist * drag.pinch.d / Math.max(d, 1), 60, 1200); const v = camVecs(), k = panK(G.cam.dist); G.cam.t = add(drag.pinch.t, add(mul(v.right, -((a[0] + b[0]) / 2 - drag.pinch.mx) * k), mul(v.up, ((a[1] + b[1]) / 2 - drag.pinch.my) * k))); drag.moved = 99; G.need = true; schedule(); return; }
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.moved = Math.max(drag.moved, Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy));
-    if (drag.pan) { const v = camVecs(), k = G.cam.dist / 700; G.cam.t = add(drag.t, add(mul(v.right, -dx * k), mul(v.up, dy * k))); }
+    if (drag.touch && drag.moved < 8) return; // a fingertip wobbles
+    if (drag.pan) { const v = camVecs(), k = panK(G.cam.dist); G.cam.t = add(drag.t, add(mul(v.right, -dx * k), mul(v.up, dy * k))); }
     else { G.cam.yaw = drag.yaw - dx * 0.008; G.cam.pitch = clamp(drag.pitch + dy * 0.008, -1.55, 1.55); }
     G.need = true; schedule();
   });
   const end = e => {
     pts.delete(e.pointerId);
-    if (drag && drag.moved < 5 && !drag.pinch && e.type === 'pointerup' && e.button === 0) {
-      const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, s = pick(x, y), now = performance.now();
+    if (drag && drag.moved < (drag.touch ? 8 : 5) && !drag.pinch && e.type === 'pointerup' && e.button === 0) {
+      const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, s = pick(x, y, drag.touch), now = performance.now();
       if (s && now - lastTap < 320) focusOn(s); else clickStruct(s, x, y);
       lastTap = now;
     }
-    if (!pts.size) drag = null;
+    if (!pts.size) { drag = null; if (G.touching) { G.touching = false; if (G.slow) { G.need = true; schedule(); } } }
+    else if (drag) { const [q] = [...pts.values()]; Object.assign(drag, { x: q[0], y: q[1], sx: q[0], sy: q[1], yaw: G.cam.yaw, pitch: G.cam.pitch, t: G.cam.t.slice(), pinch: null, moved: 99 }); } // one finger left after a pinch: carry on from here
   };
   cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
   cv.addEventListener('pointerleave', () => { if (S.hover) { S.hover = null; G.need = true; schedule(); } $('#tip').style.display = 'none'; });
@@ -1135,7 +1323,7 @@ function clickStruct(s, x, y) {
   if (S.tool === 'hide') { setOv([s.key], 0); toast(`${s.full} hidden`); return; }
   if (S.tool === 'fade') { setOv([s.key], 1); return; }
   if (S.tool === 'isolate') { isolate([s.key]); select(s); return; }
-  const hp = hitMesh(s, rayAt(x, y));
+  const hp = hitMesh(s, rayAt(x, y)) || nearestPoint(s, rayAt(x, y));
   s.anchor = hp;
   select(s, hp ? add(hp, mul(rayAt(x, y).d, 0.8)) : null);
 }
@@ -1168,7 +1356,7 @@ function animCam(to) {
 const VIEWS = { A: [0, 0.05], P: [Math.PI, 0.05], L: [-Math.PI / 2, 0.05], R: [Math.PI / 2, 0.05], S: [0, 1.5], I: [0, -1.5] };
 $$('#views button').forEach(b => b.addEventListener('click', () => { const v = b.dataset.v; if (v === 'reset') animCam({ yaw: 0.55, pitch: 0.2, dist: 440, t: [0, -14, -14] }); else animCam({ yaw: VIEWS[v][0], pitch: VIEWS[v][1] }); }));
 $('#colmode').addEventListener('change', e => { S.colour = e.target.value; G.need = true; schedule(); });
-$$('#tools button[data-m]').forEach(b => b.addEventListener('click', () => { S.tool = b.dataset.m; $$('#tools button[data-m]').forEach(x => x.classList.toggle('on', x === b)); }));
+$$('#tools button[data-m]').forEach(b => b.addEventListener('click', () => { S.tool = b.dataset.m; $$('#tools button[data-m]').forEach(x => x.classList.toggle('on', x === b)); showMode(); closePops(); }));
 $('#undoBtn').addEventListener('click', undo); $('#allBtn').addEventListener('click', showAll);
 $('#depth').addEventListener('input', e => { S.depth = +e.target.value; S.ov.clear(); S.iso = null; afterVis(); });
 $('#depth').addEventListener('pointerdown', () => pushUndo());
@@ -1212,6 +1400,8 @@ function initMV() {
   for (const el of $$('.mv')) {
     const v = { el, plane: el.dataset.p, cv: el.querySelector('canvas'), hd: el.querySelector('.hd'), zoom: 1, pan: [0, 0, 0], dirty: true };
     v.ctx = v.cv.getContext('2d'); MV.views.push(v);
+    v.sl = el.querySelector('.sl'); const ai = { ax: 2, cor: 1, sag: 0 }[v.plane]; v.sl.min = S.O[ai]; v.sl.max = S.O[ai] + S.dims[ai] - 1;
+    v.sl.addEventListener('input', () => { const p = S.cross.slice(); p[ai] = +v.sl.value; setCross(p); });
     el.querySelectorAll('.ctl button').forEach(b => b.addEventListener('click', () => { const z = b.dataset.z; if (z === 'max') { el.classList.toggle('max'); MV.views.forEach(x => x.dirty = true); } else v.zoom = clamp(v.zoom * (z === '+' ? 1.25 : 0.8), 0.6, 8); v.dirty = true; scheduleMV(); }));
     mvEvents(v);
   }
@@ -1238,10 +1428,12 @@ function mvBasis(v) { // returns fn(px,py)->world and inverse
 function scheduleMV() { if (!MV.raf) MV.raf = requestAnimationFrame(() => { MV.raf = 0; for (const v of MV.views) if (v.dirty) renderMV(v); }); }
 function renderMV(v) {
   v.dirty = false; if (!S.t1 || $('#dock').classList.contains('off')) return;
-  const dpr = Math.min(devicePixelRatio || 1, 2), r = v.cv.getBoundingClientRect();
+  const r = v.cv.getBoundingClientRect(); if (r.width < 2) return;
+  let dpr = Math.min(devicePixelRatio || 1, 2); if (LITE) dpr = Math.max(1, Math.min(dpr, Math.sqrt(420000 / (r.width * r.height))));
+  v.sl.value = S.cross[{ ax: 2, cor: 1, sag: 0 }[v.plane]];
   const W = Math.max(1, Math.round(r.width * dpr)), H = Math.max(1, Math.round(r.height * dpr));
   if (v.cv.width !== W || v.cv.height !== H) { v.cv.width = W; v.cv.height = H; }
-  const B = mvBasis(v), img = v.ctx.createImageData(W, H), d = img.data, vol = S.contrast === 't2' ? S.t2 : S.t1, D = S.dims, O = S.O, NX = D[0], NXY = D[0] * D[1];
+  const B = mvBasis(v), img = v.ctx.createImageData(W, H), d = img.data, vol = S.contrast === 't2' && S.t2 ? S.t2 : S.t1, D = S.dims, O = S.O, NX = D[0], NXY = D[0] * D[1];
   const lab = S.lab, la = S.labA, selId = S.sel && S.sel.lab ? S.sel.lab : -1, cols = S.labCol;
   const wl0 = MV.wl[0], ww = MV.wl[1];
   const ids = new Int32Array(W * H);
@@ -1282,34 +1474,51 @@ function renderMV(v) {
   // orientation letters
   ctx.fillStyle = 'rgba(220,228,238,.75)'; ctx.font = `${12 * dpr}px Figtree, sans-serif`; ctx.textAlign = 'center';
   const L = v.plane === 'ax' ? ['A', 'P', 'R', 'L'] : v.plane === 'cor' ? ['S', 'I', 'R', 'L'] : ['S', 'I', 'A', 'P'];
-  ctx.fillText(L[0], W / 2, 34 * dpr); ctx.fillText(L[1], W / 2, H - 10 * dpr); ctx.textAlign = 'left'; ctx.fillText(L[2], 6 * dpr, H / 2); ctx.textAlign = 'right'; ctx.fillText(L[3], W - 6 * dpr, H / 2);
+  const mx = Math.max(6 * dpr, W / 2 - H * 0.44); // R and L stay beside the head, clear of the buttons
+  ctx.fillText(L[0], W / 2, (LITE && W / dpr > 300 ? 14 : 34) * dpr); ctx.fillText(L[1], W / 2, H - 10 * dpr); ctx.textAlign = 'left'; ctx.fillText(L[2], mx, H / 2); ctx.textAlign = 'right'; ctx.fillText(L[3], W - mx, H / 2);
   const nm = { ax: 'Axial', cor: 'Coronal', sag: 'Sagittal' }[v.plane], val = { ax: 'z', cor: 'y', sag: 'x' }[v.plane], ci = { ax: 2, cor: 1, sag: 0 }[v.plane];
   const hereName = (labAt(S.cross) & 0xffff) ? nameAt(S.cross) : '';
-  v.hd.innerHTML = `<b>${nm}</b> ${val} ${S.cross[ci] >= 0 ? '+' : '−'}${Math.abs(S.cross[ci]).toFixed(0)} mm` + (v.plane === 'ax' && hereName && S.tab !== 'quiz' ? `<br>${esc(hereName)}` : '');
+  v.hd.innerHTML = `<b>${nm}</b> ${val} ${S.cross[ci] >= 0 ? '+' : '−'}${Math.abs(S.cross[ci]).toFixed(0)} mm` + (v.plane === 'ax' && hereName && S.tab !== 'quiz' ? `<span class="at"><br>${esc(hereName)}</span>` : '');
 }
 function mvEvents(v) {
-  const c = v.cv; let drag = null; const pts = new Map();
+  const c = v.cv; let drag = null, lastTap = 0; const pts = new Map();
   c.addEventListener('contextmenu', e => e.preventDefault());
+  const panBy = (dx, dy) => {
+    const k = mvBasis(v).mmpp, a = dx * k, b = dy * k, o = drag.pan0;
+    v.pan = v.plane === 'ax' ? [o[0] + a, o[1] + b, o[2]] : v.plane === 'cor' ? [o[0] + a, o[1], o[2] + b] : [o[0], o[1] + a, o[2] + b];
+    v.dirty = true; scheduleMV();
+  };
+  const reset = () => { v.zoom = 1; v.pan = [0, 0, 0]; MV.wl = [128, 255]; MV.views.forEach(x => x.dirty = true); scheduleMV(); };
   const toWorld = e => { const r = c.getBoundingClientRect(); return mvBasis(v).f(e.clientX - r.left, e.clientY - r.top); };
   c.addEventListener('pointerdown', e => {
     c.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
     const wl = e.button === 2 || e.altKey, pan = e.shiftKey || e.button === 1;
-    drag = { x: e.clientX, y: e.clientY, wl, pan, w0: MV.wl.slice(), pan0: v.pan.slice(), moved: 0 };
-    if (pts.size === 2) { const [a, b] = [...pts.values()]; drag.pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: v.zoom }; }
-    if (!wl && !pan && pts.size === 1) mvClick(v, e, false);
+    const touch = e.pointerType !== 'mouse', cross0 = drag && pts.size > 1 ? drag.cross0 : S.cross.slice();
+    drag = { x: e.clientX, y: e.clientY, wl, pan, w0: MV.wl.slice(), pan0: v.pan.slice(), moved: 0, touch, cross0 };
+    if (pts.size === 2) { const [a, b] = [...pts.values()]; drag.pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: v.zoom, mx: (a[0] + b[0]) / 2, my: (a[1] + b[1]) / 2 }; setCross(cross0); }
+    if (!touch && !wl && !pan && pts.size === 1) mvClick(v, e, false);
   });
   c.addEventListener('pointermove', e => {
     if (pts.has(e.pointerId)) pts.set(e.pointerId, [e.clientX, e.clientY]);
     if (!drag) { const p = toWorld(e); c.title = S.tab !== 'quiz' && (labAt(p) & 0x8000 || labAt(p)) ? nameAt(p) : ''; return; }
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.moved = Math.max(drag.moved, Math.hypot(dx, dy));
-    if (drag.pinch && pts.size === 2) { const [a, b] = [...pts.values()]; v.zoom = clamp(drag.pinch.z * Math.hypot(a[0] - b[0], a[1] - b[1]) / drag.pinch.d, 0.6, 8); v.dirty = true; scheduleMV(); return; }
+    if (drag.pinch && pts.size === 2) { const [a, b] = [...pts.values()]; v.zoom = clamp(drag.pinch.z * Math.hypot(a[0] - b[0], a[1] - b[1]) / drag.pinch.d, 0.6, 8); panBy((a[0] + b[0]) / 2 - drag.pinch.mx, (a[1] + b[1]) / 2 - drag.pinch.my); return; }
+    if (drag.pinched || (drag.touch && drag.moved < 6)) return;
     if (drag.wl) { MV.wl = [clamp(drag.w0[0] - dy * 0.8, 0, 255), clamp(drag.w0[1] + dx * 1.2, 10, 600)]; MV.views.forEach(x => x.dirty = true); scheduleMV(); if (S.slice !== 'off') { G.need = true; schedule(); } return; }
-    if (drag.pan) { const B = mvBasis(v), k = B.mmpp; const p = v.pan; const a = dx * k, b = dy * k; if (v.plane === 'ax') { v.pan = [drag.pan0[0] + a, drag.pan0[1] + b, drag.pan0[2] || 0]; } else if (v.plane === 'cor') { v.pan = [drag.pan0[0] + a, drag.pan0[1] || 0, (drag.pan0[2] || 0) + b]; } else { v.pan = [drag.pan0[0] || 0, drag.pan0[1] + a, (drag.pan0[2] || 0) + b]; } v.dirty = true; scheduleMV(); return; }
+    if (drag.pan) { panBy(dx, dy); return; }
     if (pts.size === 1) mvClick(v, e, true);
   });
-  const end = e => { pts.delete(e.pointerId); if (drag && drag.moved < 4 && !drag.wl && !drag.pan && e.type === 'pointerup') mvClick(v, e, false, true); if (!pts.size) drag = null; };
+  const end = e => {
+    pts.delete(e.pointerId);
+    if (drag && drag.moved < (drag.touch ? 6 : 4) && !drag.wl && !drag.pan && !drag.pinch && !drag.pinched && e.type === 'pointerup') {
+      const now = performance.now();
+      if (drag.touch && now - lastTap < 320) reset(); else mvClick(v, e, false, true);
+      lastTap = now;
+    }
+    if (!pts.size) drag = null; else if (drag && drag.pinch) { drag.pinch = null; drag.pinched = true; }
+  };
   c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end);
-  c.addEventListener('dblclick', () => { v.zoom = 1; v.pan = [0, 0, 0]; MV.wl = [128, 255]; MV.views.forEach(x => x.dirty = true); scheduleMV(); });
+  c.addEventListener('dblclick', reset);
   c.addEventListener('wheel', e => {
     e.preventDefault();
     if (e.ctrlKey || e.metaKey) { v.zoom = clamp(v.zoom * Math.exp(-e.deltaY * 0.004), 0.6, 8); v.dirty = true; scheduleMV(); return; }
@@ -1325,22 +1534,101 @@ function mvClick(v, e, dragging, final) {
   if (S.tab === 'approach') return;
   if (s) { s.anchor = null; S.sel = s; if (!mode(s)) ensureVisible(s); G.need = true; schedule(); renderSide(); MV.views.forEach(x => x.dirty = true); scheduleMV(); }
 }
-$$('#dockbar button[data-c]').forEach(b => b.addEventListener('click', () => { S.contrast = b.dataset.c; $$('#dockbar button[data-c]').forEach(x => x.classList.toggle('on', x === b)); MV.views.forEach(x => x.dirty = true); scheduleMV(); }));
+$$('#dockbar button[data-c]').forEach(b => b.addEventListener('click', async () => { if (b.dataset.c === 't2' && !S.t2 && !await loadT2()) return; S.contrast = b.dataset.c; $$('#dockbar button[data-c]').forEach(x => x.classList.toggle('on', x === b)); MV.views.forEach(x => x.dirty = true); scheduleMV(); }));
 $$('#pv button').forEach(b => b.addEventListener('click', () => { $$('#pv button').forEach(x => x.classList.toggle('on', x === b)); $$('.mv').forEach(m => m.classList.toggle('show', m.dataset.p === b.dataset.pv)); MV.views.forEach(x => x.dirty = true); scheduleMV(); }));
 document.querySelector('.mv[data-p=ax]').classList.add('show');
 $('#labA').addEventListener('input', e => { S.labA = e.target.value / 100; MV.views.forEach(x => x.dirty = true); scheduleMV(); });
 $('#mriBtn').addEventListener('click', () => { const d = $('#dock'); d.classList.toggle('off'); $('#mriBtn').classList.toggle('on', !d.classList.contains('off')); G.need = true; schedule(); MV.views.forEach(x => x.dirty = true); scheduleMV(); });
 
+let t2P = null;
+function loadT2() { // touch devices fetch the T2 scan only when it is asked for
+  if (!t2P) { toast('Loading the T2 scan…'); t2P = (async () => { const w = newWorker(); try { S.t2 = await decodeIn(w, await fetchBuf('data/t2.png'), 't2'); toast('T2 scan ready'); return true; } catch (e) { t2P = null; toast('Could not load the T2 scan. Check the connection and try again.'); return false; } finally { w.terminate(); } })(); }
+  return t2P;
+}
+$('#labBtn').addEventListener('click', () => { S.labA = S.labA > 0 ? 0 : 0.3; $('#labA').value = S.labA * 100; $('#labBtn').classList.toggle('on', S.labA > 0); MV.views.forEach(x => x.dirty = true); scheduleMV(); });
+
+// ---------------- phone and tablet layout ----------------
+const sheet = $('#sheet'), grip = $('#gripTop'), gripX = $('#gripX');
+function redrawAll() { G.need = true; schedule(); MV.views.forEach(x => x.dirty = true); scheduleMV(); }
+function setView(w) { S.view = w; document.body.dataset.view = w; $$('#vseg button').forEach(b => { b.classList.toggle('on', b.dataset.w === w); b.setAttribute('aria-pressed', b.dataset.w === w); }); closePops(); redrawAll(); }
+$$('#vseg button').forEach(b => b.addEventListener('click', () => { if (isPort() && S.sheet === 'full') setSheet('peek'); setView(b.dataset.w); }));
+function closePops(except) { $$('#mbar button').forEach(b => { const on = b.dataset.pop === except; b.classList.toggle('on', on); b.setAttribute('aria-expanded', on); $('#' + b.dataset.pop).classList.toggle('open', on); }); }
+$$('#mbar button').forEach(b => b.addEventListener('click', () => closePops(b.classList.contains('on') ? null : b.dataset.pop)));
+function showMode() { const b = $('#tools button[data-m].on'); $('#modeBtn').innerHTML = b.querySelector('svg').outerHTML; $('#modeBtn').setAttribute('aria-label', 'What a tap does: ' + b.textContent.trim()); }
+function snaps() { const H = $('main').clientHeight; return { peek: $('#grip').offsetHeight, half: Math.round(clamp(H * 0.52, 250, H - 150)), full: H - 4 }; }
+function layoutSheet() {
+  if (!isPort()) { sheet.style.height = ''; $('#center').style.bottom = ''; return; }
+  const h = snaps(); sheet.style.height = h[S.sheet] + 'px'; $('#center').style.bottom = Math.min(h[S.sheet], h.half) + 'px';
+  document.body.dataset.arr = S.sheet !== 'peek' || $('main').clientHeight - h.peek < 345 ? 'row' : 'col'; // 3D and MRI side by side, or stacked
+}
+function setSheet(k) { S.sheet = k; document.body.dataset.sheet = k; if (!isPort()) return; grip.setAttribute('aria-expanded', k !== 'peek'); if (k !== 'peek') closePops(); layoutSheet(); if (k === 'peek') { $('#side').scrollTop = 0; $('#q').blur(); } }
+function probeTo(t) {
+  const a = S.appr; if (!a) return; S.apprDepth = t; setCross(add(a.entry, mul(a.din, t)));
+  const tt = Math.min(t, a.L - 1), at = a.segs.find(s => tt >= s.from && tt <= s.to + 0.5), nm = at ? at.nm : '—';
+  if ($('#probe')) { $('#probe').value = t; $('#tipIn').textContent = nm; $('#pd').textContent = t.toFixed(0) + ' mm'; }
+  $$('#side .seg').forEach((r, i) => r.classList.toggle('at', a.segs[i] === at));
+  if ($('#probeM')) { $('#probeM').value = t; grip.querySelector('span').textContent = `Probe at ${t.toFixed(0)} mm: ${nm}`; }
+}
+function renderGrip() { // what the panel says while it is closed
+  if (!isPort()) return; const s = S.sel, Q = S.quiz, a = S.appr; let t, d, x = '';
+  if (S.tab === 'approach') {
+    t = a ? a.name : 'Neurosurgical approaches'; d = a ? '' : `${KB.APPROACHES.length} planned on this head · swipe up`;
+    if (a) x = `<input type="range" id="probeM" min="0" max="${a.L.toFixed(1)}" step="0.5" value="${S.apprDepth}" aria-label="Probe depth"><div class="acts"><button data-x="sv">Surgeon’s view</button><button data-x="ov">Overview</button><button data-x="more">Plan &amp; steps</button></div>`;
+  } else if (S.tab === 'quiz') { t = !Q.cur ? 'Anatomy quiz' : Q.mode === 'find' ? 'Find: ' + Q.cur.full : 'Name the glowing structure'; d = `Score ${Q.score}/${Q.n} · streak ${Q.streak}` + (Q.mode === 'find' && !Q.answered ? ' · tap it in 3D or on the MRI' : ''); }
+  else { t = s ? s.full : 'Tap a structure'; d = s ? `${KB.SYS[SYSI[s.sys]][1]} · swipe up for details` : `${S.structs.length} to explore · swipe up to browse`; }
+  grip.querySelector('b').textContent = t; grip.querySelector('span').textContent = d; gripX.innerHTML = x;
+  if (a && x) {
+    $('#probeM').oninput = e => probeTo(+e.target.value); probeTo(S.apprDepth);
+    gripX.querySelectorAll('button').forEach(b => b.onclick = () => { if (b.dataset.x === 'sv') surgeonView(); else if (b.dataset.x === 'ov') overview(); else setSheet('half'); });
+  }
+  layoutSheet();
+}
+{ // drag the panel by its handle, or tap it
+  let d = null;
+  grip.addEventListener('pointerdown', e => { d = { y: e.clientY, h: sheet.offsetHeight, moved: 0, ly: e.clientY, lt: e.timeStamp, v: 0 }; grip.setPointerCapture(e.pointerId); });
+  grip.addEventListener('pointermove', e => {
+    if (!d) return; const dy = e.clientY - d.y; d.moved = Math.max(d.moved, Math.abs(dy)); if (d.moved < 6) return;
+    const dt = Math.max(1, e.timeStamp - d.lt); d.v = 0.6 * d.v + 0.4 * (e.clientY - d.ly) / dt; d.ly = e.clientY; d.lt = e.timeStamp;
+    const h = snaps(); sheet.classList.add('drag'); sheet.style.height = clamp(d.h - dy, h.peek, h.full) + 'px';
+  });
+  const up = e => {
+    if (!d) return; sheet.classList.remove('drag'); const o = d; d = null; const order = ['peek', 'half', 'full'], h = snaps();
+    if (e.type === 'pointercancel') return layoutSheet();
+    if (o.moved < 6) return setSheet(S.sheet === 'half' ? 'peek' : 'half');
+    const y = sheet.offsetHeight - (e.timeStamp - o.lt > 80 ? 0 : o.v * 160); // where the flick is heading
+    setSheet(order.reduce((a, k) => Math.abs(h[k] - y) < Math.abs(h[a] - y) ? k : a));
+  };
+  grip.addEventListener('pointerup', up); grip.addEventListener('pointercancel', up);
+  grip.addEventListener('click', e => { if (e.detail === 0) setSheet(S.sheet === 'half' ? 'peek' : 'half'); }); // keyboard and screen readers
+}
+$('#findBtn').addEventListener('click', () => { if (S.tab !== 'anatomy') setTab('anatomy'); setSheet('full'); $('#q').focus(); $('#q').select(); });
+function placeSearch() { // the search box lives in the panel on phones, in the header elsewhere
+  const q = $('#q'); if (isPort()) { if (q.parentElement !== sheet) sheet.insertBefore(q, $('#side')); } else if (q.parentElement === sheet) $('header').insertBefore(q, $('#vseg'));
+  q.placeholder = isSmall() ? 'Search structures' : 'Search: putamen, Heschl, MCA…';
+  if (isSmall()) $('#dock').classList.remove('off'); $('#mriBtn').classList.toggle('on', !$('#dock').classList.contains('off'));
+  closePops(); renderGrip(); layoutSheet(); if (S.loaded) redrawAll();
+}
+for (const m of [mqPort, mqLand]) m.addEventListener('change', placeSearch);
+if (window.ResizeObserver) { const ro = new ResizeObserver(() => { if (isPort() && !sheet.classList.contains('drag')) layoutSheet(); if (S.loaded) redrawAll(); }); [$('#stage'), $('#dock'), $('main')].forEach(x => ro.observe(x)); }
+document.body.dataset.tab = S.tab; document.body.dataset.sheet = S.sheet;
+// phones drop the 3D context when the app sits in the background
+cv.addEventListener('webglcontextlost', e => { e.preventDefault(); toast('The 3D view was paused by the device. Reloading…'); });
+cv.addEventListener('webglcontextrestored', () => location.reload());
+
 // ---------------- side panel ----------------
-$$('#tabs button').forEach(b => b.addEventListener('click', () => setTab(b.dataset.t)));
+$$('#tabs button').forEach(b => b.addEventListener('click', () => {
+  const t = b.dataset.t; if (isPort() && t === S.tab) { setSheet(S.sheet === 'peek' ? (t === 'approach' && !S.appr ? 'full' : 'half') : 'peek'); return; }
+  setTab(t); setSheet(t === 'approach' ? 'full' : t === 'quiz' && S.quiz.mode === 'name' ? 'half' : 'peek');
+}));
 function setTab(t) {
-  S.tab = t; $$('#tabs button').forEach(x => x.classList.toggle('on', x.dataset.t === t));
+  S.tab = t; document.body.dataset.tab = t; closePops(); $$('#tabs button').forEach(x => x.classList.toggle('on', x.dataset.t === t));
   if (t !== 'approach') { G.key = null; G.tube = null; G.tube2 = null; S.appr = null; S.showAlt = false; }
   if (t !== 'quiz') S.quiz.cur = null;
-  renderSide(); G.need = true; schedule(); MV.views.forEach(x => x.dirty = true); scheduleMV();
+  renderSide(); $('#side').scrollTop = 0; G.need = true; schedule(); MV.views.forEach(x => x.dirty = true); scheduleMV();
 }
-$('#q').addEventListener('input', e => { S.query = e.target.value.trim().toLowerCase(); if (S.tab !== 'anatomy') setTab('anatomy'); else renderTree(); });
-$('#q').addEventListener('keydown', e => { if (e.key === 'Enter') { const m = matches()[0]; if (m) { select(m); focusOn(m); ensureVisible(m); } } });
+$('#q').addEventListener('input', e => { S.query = e.target.value.trim().toLowerCase(); document.body.classList.toggle('searching', !!S.query); if (S.tab !== 'anatomy') setTab('anatomy'); else renderTree(); });
+$('#q').addEventListener('keydown', e => { if (e.key === 'Enter') { const m = matches()[0]; if (m) { select(m); focusOn(m); ensureVisible(m); picked(); } } });
+function picked() { if (!isPort()) return; $('#q').blur(); $('#q').value = ''; S.query = ''; document.body.classList.remove('searching'); renderTree(); $('#side').scrollTop = 0; setSheet('half'); }
 $('#helpBtn').addEventListener('click', () => $('#help').showModal());
 function matches() { const q = S.query; if (!q) return []; return S.structs.filter(s => s.full.toLowerCase().includes(q) || (s.raw || '').toLowerCase().includes(q)).sort((a, b) => a.full.length - b.full.length); }
 function ensureVisible(s) { if (!mode(s)) { pushUndo(); S.ov.set(s.key, 2); afterVis(); } }
@@ -1352,10 +1640,11 @@ function renderSide() {
     renderSel(); renderTree();
   } else if (S.tab === 'approach') renderApproaches();
   else renderQuiz();
+  renderGrip();
 }
 function renderSel() {
   const el = $('#selcard'); if (!el) return; const s = S.sel;
-  if (!s) { el.innerHTML = `<div class="card"><h2>Pick a structure</h2><p class="note">Click anything in 3D or on the MRI, or search above. Peel layers with the slider; the MRI follows every click.</p><p class="note">${S.structs.length} structures · real 3T MRI of one volunteer.</p></div>`; return; }
+  if (!s) { el.innerHTML = `<div class="card"><h2>Pick a structure</h2><p class="note">${TAP} anything in 3D or on the MRI, or search above. Peel layers with the slider; the MRI follows every click.</p><p class="note">${S.structs.length} structures · real 3T MRI of one volunteer.</p></div>`; return; }
   const [desc, pearl, def, ref] = s.info, srcNote = s.src === 'mri' ? 'Traced on this person’s MRI.' : s.src === 'rhoton' ? 'Modelled: course follows Rhoton’s description between points seen on this MRI. The fine path is approximate.' : s.src === 'bp3d' ? (s.sys === 'artery' ? 'BodyParts3D branch, moved to follow the arteries traced on this MRI. Its exact course is not this person’s.' : 'BodyParts3D model fitted to this head (expect 2–3 mm misfit).') : s.src === 'head' ? 'Built from the MRI head outline.' : 'Segmented on this MRI (SPL/PNL atlas).';
   const vol = s.vox ? `${(s.vox / 1000).toFixed(s.vox < 1000 ? 2 : 1)} cm³ · ` : '';
   const q = encodeURIComponent(s.name.replace(/\s*\(.*?\)\s*/g, ' ').replace(/,.*$/, '').trim());
@@ -1386,7 +1675,7 @@ function renderTree() {
   el.querySelectorAll('.sys .nm').forEach(b => b.onclick = () => { const k = b.closest('.sys').dataset.s; S.open.has(k) ? S.open.delete(k) : S.open.add(k); renderTree(); });
   el.querySelectorAll('.vis').forEach(b => b.onclick = () => { const k = b.dataset.sv, list = S.structs.filter(s => s.sys === k); const m = mode(list[0]); const next = m === 2 ? 1 : m === 1 ? 0 : 2; setOv(list.map(s => s.key), next); });
   el.querySelectorAll('.it').forEach(r => { const s = S.byKey.get(isNaN(r.dataset.k) ? r.dataset.k : +r.dataset.k) || S.byKey.get(r.dataset.k);
-    r.querySelector('.n').onclick = () => { ensureVisible(s); select(s); focusOn(s, true); };
+    r.querySelector('.n').onclick = () => { ensureVisible(s); select(s); focusOn(s, !isPort()); picked(); };
     r.querySelector('.e').onclick = () => { const m = mode(s); setOv([s.key], m === 2 ? 1 : m === 1 ? 0 : 2); }; });
 }
 
@@ -1448,8 +1737,8 @@ function renderApproaches() {
   if ($('#altBtn')) $('#altBtn').onclick = () => { S.showAlt = !S.showAlt; G.tube2 = S.showAlt ? buildTube(a.entry, a.alt.tip, 0.8) : null; renderApproaches(); G.need = true; schedule(); MV.views.forEach(x => x.dirty = true); scheduleMV(); };
   $('#lmBtn').onclick = () => { S.showLm = !S.showLm; renderApproaches(); schedule(); };
   $('#kh').onclick = () => { S.keyhole = !S.keyhole; $('#kh').classList.toggle('on', S.keyhole); G.need = true; schedule(); };
-  $('#probe').oninput = e => { S.apprDepth = +e.target.value; setCross(add(a.entry, mul(a.din, S.apprDepth))); const at = tipAt(S.apprDepth); $('#tipIn').textContent = at ? at.nm : '—'; $('#pd').textContent = S.apprDepth.toFixed(0) + ' mm'; el.querySelectorAll('.seg').forEach((r, i) => r.classList.toggle('at', a.segs[i] === at)); };
-  el.querySelectorAll('.seg').forEach(r => r.onclick = () => { const s = a.segs[+r.dataset.i]; S.apprDepth = (s.from + s.to) / 2; $('#probe').value = S.apprDepth; $('#probe').oninput({ target: $('#probe') }); });
+  $('#probe').oninput = e => probeTo(+e.target.value);
+  el.querySelectorAll('.seg').forEach(r => r.onclick = () => { const s = a.segs[+r.dataset.i]; probeTo((s.from + s.to) / 2); });
   el.querySelectorAll('button.chip[data-k]').forEach(b => b.onclick = () => { const s = S.byKey.get(isNaN(b.dataset.k) ? b.dataset.k : +b.dataset.k); if (s) { ensureVisible(s); S.sel = s; G.need = true; schedule(); toast(s.full); } });
 }
 function openApproach(id) {
@@ -1457,7 +1746,7 @@ function openApproach(id) {
   S.appr = a; S.apprDepth = a.L; S.sel = null; S.showAlt = false; G.tube2 = null; S.showLm = true;
   G.tube = buildTube(a.entry, a.target, 0.9);
   G.key = { p: a.entry, d: a.din, r: a.r, len: a.L, kind: a.kind };
-  setCross(a.target); renderSide();
+  setCross(a.target); renderSide(); $('#side').scrollTop = 0; setSheet('peek');
   pushUndo(); S.ov.clear(); S.iso = null; S.depth = 2; $('#depth').value = 2; afterVis();
   overview();
 }
@@ -1478,7 +1767,7 @@ function renderQuiz() {
    <div class="chips" style="margin-top:10px" id="qp">${KB.QUIZ.map(([k, n]) => `<button class="chip" style="${Q.pool === k ? 'border-color:var(--acc);color:var(--ink)' : ''}" data-p="${k}">${esc(n)}</button>`).join('')}</div>
    <div class="stats"><div><span class="big">${Q.score}/${Q.n}</span><small>Score</small></div><div><span class="big">${Q.streak}</span><small>Streak</small></div><div><span class="big">${Q.best}</span><small>Best streak</small></div></div>
    <div class="card" id="qcard"></div>`;
-  el.querySelectorAll('#qm button').forEach(b => b.onclick = () => { Q.mode = b.dataset.m; Q.cur = null; renderQuiz(); nextQ(); });
+  el.querySelectorAll('#qm button').forEach(b => b.onclick = () => { Q.mode = b.dataset.m; Q.cur = null; renderQuiz(); nextQ(); setSheet(Q.mode === 'name' ? 'half' : 'peek'); });
   el.querySelectorAll('#qp button').forEach(b => b.onclick = () => { Q.pool = b.dataset.p; Q.cur = null; renderQuiz(); nextQ(); });
   if (!Q.cur) nextQ(); else renderQCard();
 }
@@ -1496,19 +1785,20 @@ function nextQ() {
 function renderQCard() {
   const Q = S.quiz, el = $('#qcard'); if (!el || !Q.cur) return; const s = Q.cur;
   if (Q.mode === 'name') {
-    el.innerHTML = `<p class="note">Name the highlighted structure (glowing in 3D, at the MRI crosshair).</p><div class="opts">${Q.opts.map(n => `<button data-n="${esc(n)}" class="${Q.answered ? (n === s.name ? 'ok' : (n === Q.pick ? 'no' : '')) : ''}">${esc(n)}</button>`).join('')}</div>${Q.answered ? fb() : ''}`;
+    el.innerHTML = `<p class="note qhint">Name the highlighted structure (glowing in 3D, at the MRI crosshair).</p><div class="opts">${Q.opts.map(n => `<button data-n="${esc(n)}" class="${Q.answered ? (n === s.name ? 'ok' : (n === Q.pick ? 'no' : '')) : ''}">${esc(n)}</button>`).join('')}</div>${Q.answered ? fb() : ''}`;
     el.querySelectorAll('.opts button').forEach(b => b.onclick = () => { if (Q.answered) return; Q.pick = b.dataset.n; score(Q.pick === s.name); renderQuiz(); });
   } else {
-    el.innerHTML = `<p class="note">Click it in 3D or on any MRI view.</p><h2>${esc(s.full)}</h2>${Q.answered ? fb() : ''}`;
+    el.innerHTML = `<p class="note">${TAP} it in 3D or on any MRI view.</p><h2>${esc(s.full)}</h2>${Q.answered ? fb() : ''}`;
   }
-  const nb = el.querySelector('#nq'); if (nb) nb.onclick = () => nextQ();
-  function fb() { const [d] = s.info; return `<p>${Q.lastOk ? '<b style="color:var(--ok)">Correct.</b>' : `<b style="color:var(--bad)">Not quite.</b> ${Q.mode === 'find' && Q.clicked ? 'You clicked ' + esc(Q.clicked) + '. ' : ''}It is the <b>${esc(s.full)}</b>.`}</p>${d ? `<p class="note">${esc(d)}</p>` : ''}<button id="nq" class="on">Next question</button>`; }
+  const nb = el.querySelector('#nq'); if (nb) nb.onclick = () => { nextQ(); $('#side').scrollTop = 0; setSheet(Q.mode === 'name' ? 'half' : 'peek'); };
+  renderGrip();
+  function fb() { const [d] = s.info; return `<p>${Q.lastOk ? '<b style="color:var(--ok)">Correct.</b>' : `<b style="color:var(--bad)">Not quite.</b> ${Q.mode === 'find' && Q.clicked ? 'You picked ' + esc(Q.clicked) + '. ' : ''}It is the <b>${esc(s.full)}</b>.`}</p>${d ? `<p class="note">${esc(d)}</p>` : ''}<button id="nq" class="on">Next question</button>`; }
 }
 function score(ok) { const Q = S.quiz; Q.answered = true; Q.lastOk = ok; Q.n++; if (ok) { Q.score++; Q.streak++; if (Q.streak > Q.best) { Q.best = Q.streak; saveQ(); } } else Q.streak = 0; }
 function quizAnswer(s) {
   const Q = S.quiz; if (Q.answered || !Q.cur) return;
   const ok = s === Q.cur || (s.name === Q.cur.name && s.side === Q.cur.side); Q.clicked = s.full; score(ok);
-  S.sel = Q.cur; ensureVisible(Q.cur); focusOn(Q.cur, true); setCross(Q.cur.c); renderQuiz();
+  S.sel = Q.cur; ensureVisible(Q.cur); focusOn(Q.cur, true); setCross(Q.cur.c); renderQuiz(); setSheet('half');
 }
 
 // ---------------- boot ----------------
@@ -1536,13 +1826,13 @@ async function boot() {
         if (m.cmd === 'lab') { S.lab = new Uint16Array(m.lab); res(); }
         else if (m.cmd === 'stats') { S.bb = new Int32Array(m.bb); const cnt = new Int32Array(m.cnt); for (const s of S.structs) if (s.lab) s.vox = cnt[s.lab]; }
         else if (m.cmd === 'mesh') { gotMesh(m); prog.meshes = m.done; showProg(`Building surfaces · ${m.done} of ${m.total}`); building(m.done, m.total); }
-        else if (m.cmd === 'done') { prog.meshes = prog.meshTotal; building(1, 1); if (S.tab === 'anatomy') renderTree(); else if (S.tab === 'quiz' && !S.quiz.cur) renderQuiz(); }
+        else if (m.cmd === 'done') { w.terminate(); prog.meshes = prog.meshTotal; building(1, 1); if (S.tab === 'anatomy') renderTree(); else if (S.tab === 'quiz' && !S.quiz.cur) renderQuiz(); }
         else if (m.cmd === 'error') rej(new Error(m.msg));
       };
     });
     w.postMessage({ cmd: 'mesh', buf: labBuf, dims: S.dims, origin: S.O, nIds: atlas.labels.length, plan }, [labBuf]);
-    const [bpj, planJ, bpBuf, t1b, t2b, tisb] = await Promise.all([fetch('data/bp3d.json').then(r => r.json()), fetch('data/plan.json').then(r => r.json()), fetchBuf('data/bp3d.png'), fetchBuf('data/t1.png'), fetchBuf('data/t2.png'), fetchBuf('data/tis.png')]);
-    const [bp, t1, t2, tis] = await Promise.all([decodeIn(w2, bpBuf, 'bp'), decodeIn(w2, t1b, 't1'), decodeIn(w2, t2b, 't2'), decodeIn(w2, tisb, 'tis')]);
+    const [bpj, planJ, bpBuf, t1b, tisb, t2b] = await Promise.all([fetch('data/bp3d.json').then(r => r.json()), fetch('data/plan.json').then(r => r.json()), fetchBuf('data/bp3d.png'), fetchBuf('data/t1.png'), fetchBuf('data/tis.png'), LITE ? null : fetchBuf('data/t2.png')]);
+    const [bp, t1, tis, t2] = await Promise.all([decodeIn(w2, bpBuf, 'bp'), decodeIn(w2, t1b, 't1'), decodeIn(w2, tisb, 'tis'), t2b ? decodeIn(w2, t2b, 't2') : null]);
     S.plan = planJ; S.tis = tis; S.LM = {}; planJ.landmarks.forEach(l => S.LM[l.key] = l);
     w2.terminate();
     S.t1 = t1; S.t2 = t2;
@@ -1594,7 +1884,7 @@ function initDone() {
   initMV(); const ac = [0, 0, 0]; setCross(ac);
   window.NA = { S, G, KB };
 }
-renderTicks(); resize(); if (cv.getBoundingClientRect().width < 520) G.cam.dist = 330; boot();
+renderTicks(); resize(); showMode(); setView('split'); placeSearch(); boot();
 }
 </script>
 </body>
