@@ -18,9 +18,9 @@ const LITE = isSmall() || mqTouch.matches, TAP = LITE ? 'Tap' : 'Click';
 
 // ---------------- state ----------------
 const S = {
-  structs: [], byKey: new Map(), byLab: [], sel: null, hover: null, cross: [0, 0, 0], depth: 3, ghostPeel: true,
+  structs: [], byKey: new Map(), byLab: [], sel: null, hover: null, cross: [0, 0, 0], cut: [0, 0, 0], depth: 3, ghostPeel: true,
   colour: 'natural', iso: null, ov: new Map(), undo: [], tool: 'select', tab: 'anatomy', open: new Set(), query: '',
-  contrast: 't1', labA: 0.3, view: 'split', sheet: 'peek', slice: 'off', sliceMri: true, appr: null, apprDepth: 0, keyhole: true,
+  contrast: 't1', labA: 0.3, view: 'split', sheet: 'peek', slice: 'off', sliceMri: false, relief: 12, pathOff: 0, appr: null, apprDepth: 0, keyhole: true,
   quiz: { mode: 'name', pool: 'cortex', cur: null, answered: false, score: 0, n: 0, streak: 0, best: 0 }
 };
 try { const q = JSON.parse(localStorage.getItem('neuroatlas') || '{}'); if (q.best) S.quiz.best = q.best; } catch (e) { }
@@ -54,7 +54,7 @@ function decodeIn(w, buf, key) {
 
 // ---------------- WebGL ----------------
 const cv = $('#gl');
-const gl = cv.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: false });
+const gl = cv.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: false, stencil: true });
 if (!gl) { $('#lmsg').textContent = 'This view needs WebGL2, which this browser does not provide.'; throw new Error('no webgl2'); }
 function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
 function prog_(vs, fs) { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.bindAttribLocation(p, 0, 'aP'); gl.bindAttribLocation(p, 1, 'aN'); gl.bindAttribLocation(p, 2, 'aO'); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name] = gl.getUniformLocation(p, a.name); } return { p, u }; }
@@ -84,8 +84,9 @@ void main(){
   vec3 H=normalize(uL1+V); float sp=pow(max(dot(N,H),0.0),uShin)*uSpec;
   float fr=pow(1.0-max(dot(N,V),0.0),3.0);
   vec3 c=uCol*(amb*ao + vec3(1.0,0.96,0.92)*d1*(0.30+0.70*ao)*0.95 + vec3(0.55,0.65,0.85)*d2*0.30) + vec3(sp)*ao + fr*0.10*uCol;
-  if(back) c=uCol*vec3(0.42,0.36,0.36);
+  if(back) c=uKeyOn==1 ? uCol*vec3(0.70,0.57,0.47)*(0.75+0.25*d1) : uCol*vec3(0.42,0.36,0.36);
   c=mix(c, vec3(1.0,0.82,0.28), uSel*0.42) + uSel*fr*vec3(1.0,0.75,0.2)*0.6 + uCol*uEmis;
+  if(uClipOn==1){ float dd=max(0.0,-dot(vec4(vP,1.0),uClip)); c*=mix(1.0,0.30,smoothstep(4.0,105.0,dd)); }
   float a=uAlpha; if(a<0.99) a=min(1.0,uAlpha*(0.55+0.75*fr));
   o=vec4(c,a);
 }`;
@@ -101,16 +102,37 @@ ${CUT}
 out vec4 o; void main(){ if(cut(vP)) discard; vec3 N=normalize(vN); vec3 V=normalize(uEye-vP); float fr=pow(1.0-abs(dot(N,V)),1.6); o=vec4(uCol,0.10+0.55*fr); }`;
 const VS_SL = `#version 300 es
 layout(location=0) in vec3 aP; uniform mat4 uVP; out vec3 vP; void main(){ vP=aP; gl_Position=uVP*vec4(aP,1.0); }`;
-const FS_SL = `#version 300 es
-precision highp float; precision highp sampler3D;
-in vec3 vP; uniform sampler3D uT; uniform vec3 uO; uniform vec3 uD; uniform vec2 uWL;
-out vec4 o; void main(){ vec3 t=(vP-uO+0.5)/uD; if(any(lessThan(t,vec3(0.0)))||any(greaterThan(t,vec3(1.0)))) discard;
- float v=texture(uT,t).r; v=clamp((v-uWL.x)/uWL.y+0.5,0.0,1.0); if(v<0.02) discard; o=vec4(vec3(v),1.0); }`;
+// The cut face: every solid structure is filled where the plane passes through it. Fluid, air and hidden structures stay open.
+// Label edges are smoothed by a weighted vote of the 8 nearest voxels.
+const FS_CAP = `#version 300 es
+precision highp float; precision highp sampler3D; precision highp usampler3D;
+in vec3 vP; uniform usampler3D uL; uniform sampler3D uT; uniform sampler2D uPal; uniform vec3 uO; uniform vec3 uD; uniform vec2 uWL; uniform int uMri; uniform float uSoft; uniform int uFlat; uniform vec3 uFill;
+${CUT}
+out vec4 o;
+void main(){
+  if(cut(vP)) discard;
+  vec3 g=vP-uO; vec3 tc=(g+0.5)/uD;
+  float v=clamp((texture(uT,tc).r-uWL.x)/uWL.y+0.5,0.0,1.0);
+  if(uFlat==1){ o=vec4(uFill,1.0); return; }
+  if(any(lessThan(g,vec3(0.0)))||any(greaterThan(g,uD-1.0))) discard;
+  ivec3 b=ivec3(floor(g)); vec3 f=g-vec3(b); ivec3 mx=ivec3(uD)-1;
+  uint id[8]; float w[8];
+  for(int i=0;i<8;i++){ ivec3 q=ivec3(i&1,(i>>1)&1,(i>>2)&1); vec3 r=mix(1.0-f,f,vec3(q)); id[i]=texelFetch(uL,min(b+q,mx),0).r; w[i]=r.x*r.y*r.z; }
+  float best=0.0; uint bi=0u;
+  for(int i=0;i<8;i++){ float t=0.0; for(int j=0;j<8;j++) if(id[j]==id[i]) t+=w[j]; if(t>best){ best=t; bi=id[i]; } }
+  vec4 pc=texelFetch(uPal,ivec2(int(bi),0),0);
+  if(pc.a<0.1) discard;
+  vec3 c=pc.rgb;
+  if(bi==uint(uSoft)) c=mix(vec3(0.55,0.25,0.21),vec3(0.95,0.82,0.55),smoothstep(0.25,0.75,v)); // muscle to fat, from the T1
+  c*=0.80+0.34*v; c*=mix(0.62,1.0,smoothstep(0.46,0.66,best));
+  if(uMri==1) c=mix(vec3(v),c,0.10);
+  if(pc.a<0.9) c=mix(c,vec3(1.0,0.80,0.26),0.5);
+  o=vec4(c,1.0); }`;
 const VS_LN = `#version 300 es
 layout(location=0) in vec3 aP; uniform mat4 uVP; void main(){ gl_Position=uVP*vec4(aP,1.0); }`;
 const FS_LN = `#version 300 es
 precision highp float; uniform vec4 uC; out vec4 o; void main(){ o=uC; }`;
-const P = prog_(VS, FS), PP = prog_(VS, FS_PICK), PX = prog_(VS, FS_XRAY), PS = prog_(VS_SL, FS_SL), PL = prog_(VS_LN, FS_LN);
+const P = prog_(VS, FS), PP = prog_(VS, FS_PICK), PX = prog_(VS, FS_XRAY), PS = prog_(VS_SL, FS_CAP), PL = prog_(VS_LN, FS_LN);
 gl.enable(gl.DEPTH_TEST);
 
 const G = { cam: { yaw: 0.55, pitch: 0.2, dist: 440, t: [0, -14, -14] }, need: true, vp: null, eye: [0, 0, 0], W: 1, H: 1, pickFB: null, pickTex: null, pickDB: null, pickW: 0, pickH: 0, volTex: null, lineBuf: gl.createBuffer(), quadBuf: gl.createBuffer(), tube: null };
@@ -168,7 +190,6 @@ function addStruct(o) {
   o.atl = o.rgb ? o.rgb.map(c => c / 255) : o.nat;
   o.full = o.name + (o.side ? (o.side === 'L' ? ', left' : ', right') : '');
   o.info = KB.info(o.name, o.sys);
-  if (/\(STN\)/.test(o.name)) o.info = [o.info[0], o.info[1] + ' Caution: in this atlas the STN label sits about 6 mm medial to its usual position.', o.info[2]];
   o.spec = { cortex: [0.22, 36], cereb: [0.2, 36], brainstem: [0.2, 30], artery: [0.45, 60], nerve: [0.3, 40], bone: [0.10, 14], skin: [0.12, 18], muscle: [0.22, 30], eye: [0.5, 70], vent: [0.4, 50] }[o.sys] || [0.18, 30];
   o.aok = o.src === 'spl' ? 1 : 0;
   S.structs.push(o); S.byKey.set(o.key, o);
@@ -223,38 +244,131 @@ function lights(v) {
   const l2 = norm(add(add(mul(v.right, 0.8), mul(v.up, -0.2)), mul(v.fwd, -0.4)));
   return [l1, l2];
 }
-function cutUniforms(u, isOuter) {
-  gl.uniform4fv(u.uClip, G.clip || [0, 0, 0, 0]); gl.uniform1i(u.uClipOn, G.clip ? 1 : 0);
+function cutUniforms(u, s) {
+  const isOuter = s.layer <= 2;
+  const c = clipOf(s); gl.uniform4fv(u.uClip, c || [0, 0, 0, 0]); gl.uniform1i(u.uClipOn, c ? 1 : 0);
+  keyUniforms(u, isOuter, s);
+}
+// Radius of the opening for one structure. In the dissection view the brain is opened wide and vessels, nerves and the target are left in place.
+function keyR(k, outer, s) { if (outer) return k.r; if (k.rin) return s && k.keep(s) ? 0 : k.rin; return k.kind === 'burr' ? 0 : k.r * 0.38; }
+function keyUniforms(u, isOuter, s) {
   const k = G.key;
   if (k && S.keyhole) {
-    const r = isOuter ? k.r : (k.kind === 'burr' ? 0 : k.r * 0.38);
-    gl.uniform4f(u.uKey, k.p[0], k.p[1], k.p[2], r); gl.uniform3fv(u.uKeyDir, k.d); gl.uniform1f(u.uKeyLen, isOuter ? 90 : k.len); gl.uniform1i(u.uKeyOn, r > 0 ? 1 : 0);
+    const r = keyR(k, isOuter, s);
+    gl.uniform4f(u.uKey, k.p[0], k.p[1], k.p[2], r); gl.uniform3fv(u.uKeyDir, k.d); gl.uniform1f(u.uKeyLen, isOuter ? k.olen || 90 : k.len); gl.uniform1i(u.uKeyOn, r > 0 ? 1 : 0);
   } else gl.uniform1i(u.uKeyOn, 0);
 }
-function sliceClip(v) {
+// ---------------- scrolling through the 3D model ----------------
+const AXI = { sag: 0, cor: 1, ax: 2 };
+// structures that can stand up out of the cut instead of being trimmed flush with it
+const RAISED = new Set(['artery', 'vein', 'nerve', 'ear', 'basal', 'thal', 'limbic', 'hypo']);
+const FLUID = s => s.sys === 'vent' && !(S.iso && S.iso.has(s.key)) && S.sel !== s && !(S.tab === 'quiz' && S.quiz.cur === s);
+function cutPlane() { // unit normal n and offset d of the plane n·p = d
   if (S.slice === 'off') return null;
-  const ax = S.slice === 'ax' ? 2 : S.slice === 'cor' ? 1 : 0, n = [0, 0, 0];
-  const sgn = (v.eye[ax] - S.cross[ax]) >= 0 ? 1 : -1; n[ax] = sgn;
-  return [n[0], n[1], n[2], -sgn * S.cross[ax]];
+  if (S.slice === 'path') { const a = S.appr; if (!a) return null; const n = a.cutN; return { n, d: dot(n, a.target) + S.pathOff }; }
+  const n = [0, 0, 0]; n[AXI[S.slice]] = 1; return { n, d: S.cut[AXI[S.slice]] };
+}
+function sliceClip(v) { // the half that faces the viewer is taken away
+  const c = cutPlane(); if (!c) return null;
+  const g = dot(v.eye, c.n) - c.d >= 0 ? 1 : -1; G.cutSide = g;
+  return [c.n[0] * g, c.n[1] * g, c.n[2] * g, -g * c.d];
+}
+const raised = s => S.relief > 0 && RAISED.has(s.sys);
+function clipOf(s) { const c = G.clip; return c && raised(s) ? [c[0], c[1], c[2], c[3] - S.relief] : c; }
+const SOFT = 1501; // palette slots from 1500 hold the tissue classes
+function capTextures() {
+  if (!G.labTex) {
+    const N = S.lab.length, V = new Uint16Array(N); for (let i = 0; i < N; i++) { const id = S.lab[i] & 0x7fff, t = S.tis[i]; V[i] = id || (t ? 1500 + t : 0); }
+    G.labTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_3D, G.labTex); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texImage3D(gl.TEXTURE_3D, 0, gl.R16UI, S.dims[0], S.dims[1], S.dims[2], 0, gl.RED_INTEGER, gl.UNSIGNED_SHORT, V);
+    for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_3D, p, gl.NEAREST);
+    G.palTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, G.palTex); for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, p, gl.NEAREST);
+  }
+}
+const hot = s => S.sel === s || (S.tab === 'quiz' && S.quiz.cur === s && S.quiz.mode === 'name');
+function palette(want) {
+  const P = new Uint8Array(2048 * 4);
+  for (const s of S.structs) if (s.lab && mode(s) === 2 && !FLUID(s) && want(s)) { const c = S.colour === 'atlas' ? s.atl : s.nat; P.set([c[0] * 255, c[1] * 255, c[2] * 255, hot(s) ? 180 : 255], s.lab * 4); }
+  const sk = S.byKey.get('head'); if (sk && mode(sk) === 2 && want(sk)) P.set([200, 150, 120, 255], SOFT * 4);
+  return P;
+}
+function planeQuad(c) { // a large square lying in the clip plane
+  const n = [c[0], c[1], c[2]], o = mul(n, -c[3]), m = [S.O[0] + S.dims[0] / 2, S.O[1] + S.dims[1] / 2, S.O[2] + S.dims[2] / 2], ctr = add(m, mul(n, dot(sub(o, m), n)));
+  const a = norm(cross(n, Math.abs(n[2]) < 0.9 ? [0, 0, 1] : [0, 1, 0])), b = cross(n, a), R = 220, q = [];
+  for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) q.push(...add(ctr, add(mul(a, i * R), mul(b, j * R))));
+  return new Float32Array(q);
+}
+function capQuad(c, outer) { // binds the cap program for one plane
+  const u = PS.u; gl.useProgram(PS.p); gl.uniformMatrix4fv(u.uVP, false, G.vp); gl.uniform4f(u.uClip, 0, 0, 0, 0); gl.uniform1i(u.uClipOn, 0); keyUniforms(u, outer);
+  gl.uniform3fv(u.uO, S.O); gl.uniform3fv(u.uD, S.dims); gl.uniform2f(u.uWL, MV.wl[0] / 255, MV.wl[1] / 255); gl.uniform1i(u.uMri, S.sliceMri ? 1 : 0); gl.uniform1f(u.uSoft, SOFT);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_3D, G.labTex); gl.uniform1i(u.uL, 1);
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, G.palTex); gl.uniform1i(u.uPal, 2);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_3D, G.volTex); gl.uniform1i(u.uT, 0);
+  gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, G.quadBuf); gl.bufferData(gl.ARRAY_BUFFER, planeQuad(c), gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); gl.disableVertexAttribArray(1); gl.disableVertexAttribArray(2); gl.vertexAttrib3f(1, 0, 0, 1); gl.vertexAttrib1f(2, 0);
+}
+function drawCaps() {
+  capTextures(); const base = G.clip, up = [base[0], base[1], base[2], base[3] - S.relief];
+  gl.disable(gl.CULL_FACE); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-1, -1);
+  const face = (c, outer, want) => { const P = palette(want); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, G.palTex || null); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 2048, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, P); capQuad(c, outer); gl.uniform1i(PS.u.uFlat, 0); gl.drawArrays(gl.TRIANGLES, 0, 6); };
+  face(base, true, s => s.layer <= 2); face(base, false, s => s.layer > 2);
+  if (S.relief > 0) face(up, false, raised);
+  stencilCaps(false, (s0, u) => { const col = S.colour === 'atlas' ? s0.atl : s0.nat; gl.uniform3fv(u.uFill, hot(s0) ? [1, 0.8, 0.3] : s0.sys === 'bone' ? [col[0] * 0.98, col[1] * 0.9, col[2] * 0.78] : mul(col, 0.82)); });
+  gl.disable(gl.POLYGON_OFFSET_FILL);
+}
+// Structures that exist only as surfaces (skull, vessels, nerves…): count the walls behind the plane; an odd one out means the plane is inside the solid.
+// Drawn in groups for the picture, one by one for the click map.
+function stencilCaps(each, fill) {
+  gl.disable(gl.CULL_FACE); gl.enable(gl.STENCIL_TEST); gl.stencilMask(0xff);
+  const groups = new Map();
+  for (const s of S.structs) { if (s.lab || !s.mesh || s.key === 'head' || s.sys === 'dura' || mode(s) !== 2) continue; const c = clipOf(s), b = s.bb; let lo = c[3], hi = c[3]; for (let i = 0; i < 3; i++) { lo += Math.min(c[i] * b[i], c[i] * b[i + 3]); hi += Math.max(c[i] * b[i], c[i] * b[i + 3]); } if (lo > 0 || hi < 0) continue; const k = each || s.sys === 'eye' ? s.key : s.sys + (hot(s) ? '*' : ''); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(s); }
+  for (const L of groups.values()) {
+    const s0 = L[0], c = clipOf(s0), u = PP.u;
+    gl.useProgram(PP.p); gl.uniformMatrix4fv(u.uVP, false, G.vp); gl.uniform4fv(u.uClip, c); gl.uniform1i(u.uClipOn, 1); gl.uniform1i(u.uKeyOn, 0);
+    gl.colorMask(false, false, false, false); gl.depthMask(false); gl.disable(gl.DEPTH_TEST); gl.stencilFunc(gl.ALWAYS, 0, 0xff);
+    gl.stencilOpSeparate(gl.FRONT, gl.KEEP, gl.KEEP, gl.DECR_WRAP); gl.stencilOpSeparate(gl.BACK, gl.KEEP, gl.KEEP, gl.INCR_WRAP);
+    for (const s of L) { gl.bindVertexArray(s.mesh.vao); gl.drawElements(gl.TRIANGLES, s.mesh.n, s.mesh.type, 0); }
+    gl.colorMask(true, true, true, true); gl.depthMask(true); gl.enable(gl.DEPTH_TEST); gl.stencilFunc(gl.NOTEQUAL, 0, 0xff); gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
+    capQuad(c, s0.layer <= 2); gl.uniform1i(PS.u.uFlat, 1); fill(s0, PS.u); gl.drawArrays(gl.TRIANGLES, 0, 6);
+    gl.clear(gl.STENCIL_BUFFER_BIT);
+  }
+  gl.disable(gl.STENCIL_TEST);
+}
+function capHit(ray) { // what the cut face shows under the pointer
+  if (!G.clip) return null; let best = null;
+  for (const top of S.relief > 0 ? [true, false] : [false]) {
+    const c = G.clip, off = c[3] - (top ? S.relief : 0), den = dot(ray.d, c); if (Math.abs(den) < 1e-6) continue;
+    const t = -(dot(ray.o, c) + off) / den; if (t <= 0) continue; const p = add(ray.o, mul(ray.d, t)), s = structAt(p);
+    if (!s) { const sk = S.byKey.get('head'); if (!top && tisAt(p) === 1 && !(labAt(p) & 0x7fff) && sk && mode(sk) === 2 && !inKey(p, sk) && (!best || t < best.t)) best = { s: null, p, t }; continue; } // muscle and fat fill the cut but have no name
+    if (mode(s) !== 2 || FLUID(s) || inKey(p, s) || top !== raised(s)) continue;
+    if (!best || t < best.t) best = { s, p, t };
+  }
+  return best;
+}
+function inKey(p, s) { const k = G.key; if (!k || !S.keyhole) return false; const outer = s.layer <= 2, r = keyR(k, outer, s), d = sub(p, k.p), t = dot(d, k.d); return r > 0 && t > -80 && t < (outer ? k.olen || 90 : k.len) && len(sub(d, mul(k.d, t))) < r; }
+function moveCut(mm) { // + goes deeper, away from the viewer
+  const c = cutPlane(); if (!c) return; const k = -(G.cutSide || 1) * mm;
+  if (S.slice === 'path') { S.pathOff = clamp(S.pathOff + k, -70, 70); G.need = true; schedule(); syncCut(); }
+  else { const p = S.cross.slice(); p[AXI[S.slice]] = S.cut[AXI[S.slice]] + k; setCross(p); }
 }
 function draw() {
   const v = camVecs(); G.eye = v.eye;
   const asp = G.W / G.H, proj = perspective(2 * Math.atan(tanFov()), asp, 10, 3000), view = lookAt(v.eye, G.cam.t, [0, 0, 1]);
   G.vp = mmul(proj, view); G.view = view; G.proj = proj;
   G.clip = sliceClip(v);
-  gl.viewport(0, 0, G.W, G.H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.viewport(0, 0, G.W, G.H); gl.clearColor(0, 0, 0, 0); gl.clearStencil(0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
   const [l1, l2] = lights(v);
   gl.useProgram(P.p); const u = P.u;
   gl.uniformMatrix4fv(u.uVP, false, G.vp); gl.uniform3fv(u.uEye, v.eye); gl.uniform3fv(u.uL1, l1); gl.uniform3fv(u.uL2, l2);
   gl.disable(gl.BLEND); gl.depthMask(true); gl.disable(gl.CULL_FACE);
   const ghosts = [];
   for (const s of S.structs) {
-    if (!s.mesh) continue; const m = mode(s); if (!m) continue;
+    if (!s.mesh) continue; const m = mode(s); if (!m || (G.clip && FLUID(s))) continue;
     if (m === 1) { ghosts.push(s); continue; }
     drawS(s, u, 1);
   }
-  // MRI slice
-  if (G.clip && S.sliceMri && G.volTex) drawSlice();
+  // the cut face
+  if (G.clip && G.volTex && S.lab && S.tis) drawCaps();
   // trajectory
   if (G.tube) drawTube(u, G.tube, [0.25, 0.92, 0.78]);
   if (G.tube2) drawTube(u, G.tube2, [1.0, 0.66, 0.2]);
@@ -270,7 +384,7 @@ function draw() {
   const xr = S.quiz.cur && S.tab === 'quiz' && S.quiz.mode === 'name' ? S.quiz.cur : S.sel;
   if (xr && xr.mesh) {
     gl.useProgram(PX.p); gl.uniformMatrix4fv(PX.u.uVP, false, G.vp); gl.uniform3fv(PX.u.uEye, v.eye); gl.uniform3f(PX.u.uCol, 1, 0.83, 0.3);
-    cutUniforms(PX.u, xr.layer <= 2);
+    cutUniforms(PX.u, xr);
     gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE, gl.ZERO, gl.ONE); gl.depthMask(false); gl.depthFunc(gl.GREATER);
     gl.bindVertexArray(xr.mesh.vao); gl.drawElements(gl.TRIANGLES, xr.mesh.n, xr.mesh.type, 0);
     gl.depthFunc(gl.LESS); gl.depthMask(true); gl.disable(gl.BLEND);
@@ -283,23 +397,9 @@ function drawS(s, u, alpha) {
   gl.uniform3fv(u.uCol, col); gl.uniform1f(u.uAlpha, alpha);
   const hl = (S.sel === s ? 1 : 0) || (S.tab === 'quiz' && S.quiz.cur === s && S.quiz.mode === 'name' ? 1 : 0);
   gl.uniform1f(u.uSel, hl ? 1 : (S.hover === s ? 0.35 : 0));
-  gl.uniform1f(u.uAOk, s.aok); gl.uniform1f(u.uSpec, s.spec[0]); gl.uniform1f(u.uShin, s.spec[1]); gl.uniform1f(u.uEmis, 0);
-  cutUniforms(u, s.layer <= 2);
+  gl.uniform1f(u.uAOk, G.clip && raised(s) ? s.aok * 0.35 : G.key && G.key.olen && S.keyhole ? s.aok * 0.5 : s.aok); gl.uniform1f(u.uSpec, s.spec[0]); gl.uniform1f(u.uShin, s.spec[1]); gl.uniform1f(u.uEmis, 0);
+  cutUniforms(u, s);
   gl.bindVertexArray(s.mesh.vao); gl.drawElements(gl.TRIANGLES, s.mesh.n, s.mesh.type, 0);
-}
-function drawSlice() {
-  const ax = S.slice === 'ax' ? 2 : S.slice === 'cor' ? 1 : 0, c = S.cross[ax], O = S.O, D = S.dims;
-  const lo = [O[0] - 0.5, O[1] - 0.5, O[2] - 0.5], hi = [O[0] + D[0] - 0.5, O[1] + D[1] - 0.5, O[2] + D[2] - 0.5];
-  const q = []; const corners = [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]];
-  const a1 = (ax + 1) % 3, a2 = (ax + 2) % 3;
-  for (const [i, j] of corners) { const p = [0, 0, 0]; p[ax] = c; p[a1] = i ? hi[a1] : lo[a1]; p[a2] = j ? hi[a2] : lo[a2]; q.push(...p); }
-  gl.useProgram(PS.p); gl.uniformMatrix4fv(PS.u.uVP, false, G.vp);
-  gl.uniform3fv(PS.u.uO, O); gl.uniform3fv(PS.u.uD, D); gl.uniform2f(PS.u.uWL, MV.wl[0] / 255, MV.wl[1] / 255);
-  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_3D, G.volTex); gl.uniform1i(PS.u.uT, 0);
-  gl.bindBuffer(gl.ARRAY_BUFFER, G.quadBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(q), gl.DYNAMIC_DRAW);
-  gl.bindVertexArray(null); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
-  gl.disableVertexAttribArray(1); gl.disableVertexAttribArray(2); gl.vertexAttrib3f(1, 0, 0, 1); gl.vertexAttrib1f(2, 0);
-  gl.drawArrays(gl.TRIANGLES, 0, 6);
 }
 function drawCrossMarker() {
   const c = S.cross, L = 7, pts = [c[0] - L, c[1], c[2], c[0] + L, c[1], c[2], c[0], c[1] - L, c[2], c[0], c[1] + L, c[2], c[0], c[1], c[2] - L, c[0], c[1], c[2] + L];
@@ -340,26 +440,39 @@ function ensurePick() {
   if (G.pickFB && G.pickW === W && G.pickH === H) return;
   if (!G.pickFB) { G.pickFB = gl.createFramebuffer(); G.pickTex = gl.createTexture(); G.pickDB = gl.createRenderbuffer(); }
   gl.bindTexture(gl.TEXTURE_2D, G.pickTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-  gl.bindRenderbuffer(gl.RENDERBUFFER, G.pickDB); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, W, H);
+  gl.bindRenderbuffer(gl.RENDERBUFFER, G.pickDB); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH24_STENCIL8, W, H);
   gl.bindFramebuffer(gl.FRAMEBUFFER, G.pickFB); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, G.pickTex, 0);
-  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, G.pickDB); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.RENDERBUFFER, G.pickDB); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   G.pickW = W; G.pickH = H;
 }
-function pick(px, py, touch) { // css px; a touch also catches thin vessels and nerves right beside the finger
-  if (!G.vp) return null;
-  ensurePick(); const r = cv.getBoundingClientRect();
+function pick(px, py, touch) {
+  G.pickPt = null; const s = pickMesh(px, py, touch); if (!G.clip) return s;
+  const ray = rayAt(px, py); if (s && G.pickCap) { const c = clipOf(s), t = -(dot(ray.o, c) + c[3]) / dot(ray.d, c); if (t > 0) G.pickPt = add(ray.o, mul(ray.d, t)); return s; }
+  const h = capHit(ray); if (!h) return s;
+  const q = s && s !== h.s ? hitMesh(s, ray) : null; if (s && s !== h.s && (q ? len(sub(q, ray.o)) < h.t - 0.3 : h.s || touch)) return s;
+  G.pickPt = h.p; return h.s;
+}
+function pickPass() { // draws every structure in its own flat colour; leaves that buffer bound
+  ensurePick();
   gl.bindFramebuffer(gl.FRAMEBUFFER, G.pickFB); gl.viewport(0, 0, G.pickW, G.pickH);
-  gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
+  gl.clearColor(0, 0, 0, 0); gl.clearStencil(0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
   gl.useProgram(PP.p); gl.uniformMatrix4fv(PP.u.uVP, false, G.vp);
-  const list = S.structs.filter(s => s.mesh && mode(s) === 2);
+  const list = S.structs.filter(s => s.mesh && mode(s) === 2 && !(G.clip && FLUID(s)));
   const any = list.length ? list : S.structs.filter(s => s.mesh && mode(s) === 1);
-  any.forEach((s, i) => { const id = i + 1; gl.uniform3f(PP.u.uId, (id & 255) / 255, ((id >> 8) & 255) / 255, ((id >> 16) & 255) / 255); cutUniforms(PP.u, s.layer <= 2); gl.bindVertexArray(s.mesh.vao); gl.drawElements(gl.TRIANGLES, s.mesh.n, s.mesh.type, 0); });
+  any.forEach((s, i) => { const id = i + 1; gl.uniform3f(PP.u.uId, (id & 255) / 255, ((id >> 8) & 255) / 255, ((id >> 16) & 255) / 255); cutUniforms(PP.u, s); gl.bindVertexArray(s.mesh.vao); gl.drawElements(gl.TRIANGLES, s.mesh.n, s.mesh.type, 0); });
+  if (G.clip && list.length && G.labTex) { const at = new Map(any.map((s, i) => [s, i + 1])); stencilCaps(true, (s, u) => { const id = at.get(s); gl.uniform3f(u.uFill, (id & 255) / 255, ((id >> 8) & 255) / 255, 128 / 255); }); } // blue 128 marks a filled cut face
+  return any;
+}
+function pickMesh(px, py, touch) { // css px; a touch also catches thin vessels and nerves right beside the finger
+  if (!G.vp) return null;
+  const any = pickPass(), r = cv.getBoundingClientRect();
   const k = G.pickW / r.width, x = clamp(Math.floor(px * k), 0, G.pickW - 1), y = clamp(Math.floor((1 - py / r.height) * G.pickH), 0, G.pickH - 1);
   const R = touch ? Math.round(14 * k) : 0, n = 2 * R + 1, out = new Uint8Array(4 * n * n);
   gl.readPixels(x - R, y - R, n, n, gl.RGBA, gl.UNSIGNED_BYTE, out);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindVertexArray(null);
   gl.viewport(0, 0, G.W, G.H);
-  const at = i => { const id = out[i] + (out[i + 1] << 8) + (out[i + 2] << 16); return id ? any[id - 1] || null : null; };
+  const at = i => { const id = out[i] + (out[i + 1] << 8); return id ? any[id - 1] || null : null; };
+  G.pickCap = out[4 * (R * n + R) + 2] >= 128;
   const mid = at(4 * (R * n + R)), thin = s => s.sys === 'artery' || s.sys === 'nerve' || s.sys === 'vein';
   const goal = S.tab === 'quiz' && S.quiz.mode === 'find' && S.quiz.cur, near = s => goal ? thin(s) === thin(goal) : thin(s); // in the quiz, favour the kind of structure asked for
   if (!touch || (mid && near(mid))) return mid;
@@ -373,7 +486,7 @@ function rayAt(px, py) {
   return { o: v.eye, d: norm(add(v.fwd, add(mul(v.right, u * asp * tn), mul(v.up, w * tn)))) };
 }
 function hitMesh(s, ray) {
-  const p = s.mesh.pos, I = s.mesh.idx; let best = Infinity;
+  const p = s.mesh.pos, I = s.mesh.idx, C = clipOf(s); let best = Infinity;
   const [ox, oy, oz] = ray.o, [dx, dy, dz] = ray.d;
   for (let t = 0; t < I.length; t += 3) {
     const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3;
@@ -384,7 +497,7 @@ function hitMesh(s, ray) {
     const qx = sy * e1z - sz * e1y, qy = sz * e1x - sx * e1z, qz = sx * e1y - sy * e1x, vv = f * (dx * qx + dy * qy + dz * qz); if (vv < 0 || uu + vv > 1) continue;
     const tt = f * (e2x * qx + e2y * qy + e2z * qz); if (tt > 1 && tt < best) {
       const hp = [ox + dx * tt, oy + dy * tt, oz + dz * tt];
-      if (G.clip && hp[0] * G.clip[0] + hp[1] * G.clip[1] + hp[2] * G.clip[2] + G.clip[3] > 0) continue;
+      if (C && hp[0] * C[0] + hp[1] * C[1] + hp[2] * C[2] + C[3] > 0) continue;
       best = tt;
     }
   }
@@ -451,7 +564,7 @@ function placePin() {
   };
   cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
   cv.addEventListener('pointerleave', () => { if (S.hover) { S.hover = null; G.need = true; schedule(); } $('#tip').style.display = 'none'; });
-  cv.addEventListener('wheel', e => { e.preventDefault(); G.cam.dist = clamp(G.cam.dist * Math.exp(e.deltaY * 0.0012), 60, 1200); G.need = true; schedule(); }, { passive: false });
+  cv.addEventListener('wheel', e => { e.preventDefault(); if (S.slice !== 'off' && !e.ctrlKey && !e.metaKey) { moveCut(clamp(e.deltaY * (e.deltaMode ? 1 : 0.035), -4, 4)); return; } G.cam.dist = clamp(G.cam.dist * Math.exp(e.deltaY * (e.ctrlKey ? 0.008 : 0.0012)), 60, 1200); G.need = true; schedule(); }, { passive: false });
 }
 function clickStruct(s, x, y) {
   if (S.tab === 'quiz' && S.quiz.mode === 'find') { if (s) quizAnswer(s); return; }
@@ -459,14 +572,14 @@ function clickStruct(s, x, y) {
   if (S.tool === 'hide') { setOv([s.key], 0); toast(`${s.full} hidden`); return; }
   if (S.tool === 'fade') { setOv([s.key], 1); return; }
   if (S.tool === 'isolate') { isolate([s.key]); select(s); return; }
-  const hp = hitMesh(s, rayAt(x, y)) || nearestPoint(s, rayAt(x, y));
+  const hp = G.pickPt || hitMesh(s, rayAt(x, y)) || nearestPoint(s, rayAt(x, y));
   s.anchor = hp;
-  select(s, hp ? add(hp, mul(rayAt(x, y).d, 0.8)) : null);
+  select(s, hp ? G.pickPt || add(hp, mul(rayAt(x, y).d, 0.8)) : null, true);
 }
-function select(s, crossPt) {
+function select(s, crossPt, hold) {
   if (S.sel && S.sel !== s) S.sel.anchor = null;
   S.sel = s;
-  if (s) { const p = crossPt || s.c; if (p) setCross(p, true); }
+  if (s) { const p = crossPt || s.c; if (p) setCross(p, hold); }
   G.need = true; schedule(); if (S.tab === 'anatomy') renderSide(); else renderTree();
   if (s && S.tab === 'anatomy') $('#side').scrollTop = 0;
 }
@@ -498,13 +611,29 @@ $('#depth').addEventListener('input', e => { S.depth = +e.target.value; S.ov.cle
 $('#depth').addEventListener('pointerdown', () => pushUndo());
 $('#ghostPeel').addEventListener('change', e => { S.ghostPeel = e.target.checked; afterVis(); });
 function renderTicks() { $('#layerticks').innerHTML = KB.LAYERS.map((n, i) => `<span class="${i === S.depth ? 'on' : ''}">${n}</span>`).join(''); }
-$$('#sliceSeg button').forEach(b => b.addEventListener('click', () => { S.slice = b.dataset.s; $$('#sliceSeg button').forEach(x => x.classList.toggle('on', x === b)); G.need = true; schedule(); }));
+const CUTVIEW = { ax: [0.5, 0.95], cor: [0.55, 0.32], sag: [1.15, 0.28] };
+function setSlice(k, keepCam) {
+  const was = S.slice; S.slice = k; S.pathOff = 0;
+  $$('#sliceSeg button').forEach(x => x.classList.toggle('on', x.dataset.s === k)); document.body.dataset.cut = k === 'off' ? '' : k; if (k in AXI && isSmall()) { const b = $(`#pv [data-pv=${k}]`); if (b && !b.classList.contains('on')) b.click(); }
+  if (k in AXI) S.cut = S.cross.slice(); syncCut();
+  if (k !== 'off' && !keepCam) { if (CUTVIEW[k]) animCam({ yaw: CUTVIEW[k][0], pitch: CUTVIEW[k][1], t: [0, -14, isSmall() ? -14 : -38], dist: Math.max(G.cam.dist, 380) }); if (was === 'off') toast(LITE ? 'Drag the slider on the right to move through the head. Drag the model to turn it.' : 'Scroll to move through the head. Drag to turn it. Ctrl-scroll or pinch to zoom.'); }
+  G.need = true; schedule();
+}
+function syncCut() { // slider and read-out beside the model
+  const sl = $('#cutpos'); if (S.slice === 'off' || !S.dims) return; const path = S.slice === 'path', ax = AXI[S.slice];
+  const lo = path ? -70 : S.O[ax], hi = path ? 70 : S.O[ax] + S.dims[ax] - 1, v = path ? S.pathOff : S.cut[ax];
+  sl.min = lo; sl.max = hi; sl.value = v; $('#cutmm').textContent = (path ? 'path ' : 'xyz'[ax] + ' ') + (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(0);
+}
+$$('#sliceSeg button').forEach(b => b.addEventListener('click', () => setSlice(b.dataset.s)));
+$('#cutpos').addEventListener('input', e => { const v = +e.target.value; if (S.slice === 'path') { S.pathOff = v; G.need = true; schedule(); syncCut(); } else { const p = S.cross.slice(); p[AXI[S.slice]] = v; setCross(p); } });
 $('#sliceMri').addEventListener('change', e => { S.sliceMri = e.target.checked; G.need = true; schedule(); });
+$('#relief').addEventListener('input', e => { S.relief = +e.target.value; $('#reliefmm').textContent = S.relief + ' mm'; G.need = true; schedule(); });
 addEventListener('resize', () => { G.need = true; schedule(); MV.views.forEach(v => v.dirty = true); scheduleMV(); });
 addEventListener('keydown', e => {
   if (e.target.matches('input,select,textarea')) return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return; }
   const s = S.sel;
+  if (S.slice !== 'off' && /^(ArrowUp|ArrowDown|PageUp|PageDown)$/.test(e.key)) { e.preventDefault(); moveCut((/Down/.test(e.key) ? 1 : -1) * (/Page/.test(e.key) ? 10 : 1)); return; }
   if (e.key === 'Escape') select(null);
   else if (s && e.key.toLowerCase() === 'h') setOv([s.key], 0);
   else if (s && e.key.toLowerCase() === 'f') setOv([s.key], 1);
@@ -514,9 +643,10 @@ addEventListener('keydown', e => {
 
 // ---------------- MRI views ----------------
 const MV = { views: [], wl: [128, 255], raf: 0 };
-function setCross(p, fromSel) {
+function setCross(p, hold) { // the cut follows the crosshair, except when a click on the 3D model placed it
   S.cross = [clamp(p[0], S.O[0], S.O[0] + S.dims[0] - 1), clamp(p[1], S.O[1], S.O[1] + S.dims[1] - 1), clamp(p[2], S.O[2], S.O[2] + S.dims[2] - 1)];
-  MV.views.forEach(v => v.dirty = true); scheduleMV(); G.need = true; schedule();
+  if (!hold) S.cut = S.cross.slice();
+  MV.views.forEach(v => v.dirty = true); scheduleMV(); G.need = true; schedule(); syncCut();
 }
 function tisAt(p) {
   if (!S.tis) return 0;
@@ -838,7 +968,8 @@ function computeApproach(a) {
     if (best < 5) near.push([best, s, at]);
   }
   near.sort((x, y) => x[0] - y[0]);
-  return { ...a, ...P, target, entry, d, din, L, segs: pathSegs(entry, target), near };
+  let cutN = cross(d, [0, 0, 1]); if (len(cutN) < 0.35) cutN = [1, 0, 0]; cutN = norm(sub(cutN, mul(d, dot(cutN, d)))); // plane that holds the whole path
+  return { ...a, ...P, target, entry, d, din, L, cutN, segs: pathSegs(entry, target), near };
 }
 function renderApproaches() {
   const el = $('#side'), a = S.appr;
@@ -848,7 +979,7 @@ function renderApproaches() {
       `<input id="aq" type="search" placeholder="Filter ${KB.APPROACHES.length} approaches" aria-label="Filter approaches" value="${esc(S.aq || '')}"><div id="alist"></div>`;
     const list = () => {
       const q = (S.aq || '').toLowerCase().split(/\s+/).filter(Boolean), by = id => KB.APPROACHES.find(x => x.id === id), hit = x => { const t = (x.name + ' ' + x.indication).toLowerCase(); return q.every(w => t.includes(w)); };
-      $('#alist').innerHTML = KB.GROUPS.map(([n, ids]) => { const L = ids.map(by).filter(hit); return L.length ? `<h3>${esc(n)}</h3>` + L.map(x => `<button class="card acard" data-a="${x.id}"><b>${esc(x.name)}</b><span class="note">${esc(x.indication)}</span></button>`).join('') : ''; }).join('') || '<p class="note">No approach matches.</p>';
+      $('#alist').innerHTML = KB.GROUPS.map(([n, ids]) => { const L = ids.map(by).filter(hit); return L.length ? `<h3>${esc(n)}</h3><div class="agrid">` + L.map(x => `<button class="card acard" data-a="${x.id}"><span class="pic"><img src="img/${x.id}.webp" alt="" loading="lazy" decoding="async" width="480" height="320"><i>${esc(KB.TARGET[x.id])}</i></span><b>${esc(x.name)}</b><span class="note">${esc(x.indication)}</span></button>`).join('') + '</div>' : ''; }).join('') || '<p class="note">No approach matches.</p>';
       $('#alist').querySelectorAll('[data-a]').forEach(c => c.onclick = () => openApproach(c.dataset.a));
     };
     $('#aq').oninput = e => { S.aq = e.target.value; list(); }; list();
@@ -858,12 +989,13 @@ function renderApproaches() {
   const atT = S.apprDepth, at = tipAt(atT);
   el.innerHTML = `<button id="back">← All approaches</button><h2 style="margin-top:12px">${esc(a.name)}</h2>
    <p class="note">${esc(a.indication)}</p>
+   <figure class="apfig"><button id="bigpic" aria-label="Enlarge the picture"><img src="img/${a.id}-full.webp" alt="Labelled view of the ${esc(a.name)} approach on this head. Target: ${esc(KB.TARGET[a.id])}." width="720" height="480"></button><figcaption class="note">Drawn from this head’s 3D model. Ringed: ${esc(KB.TARGET[a.id])}. The main vessels and nerves are left in place; small branches are removed.${a.ref ? ' For his own dissections see <a href="https://www.aans.org/education-publications/references/the-rhoton-collection/" target="_blank" rel="noopener">the Rhoton Collection</a> (free account).' : ''}</figcaption></figure>
    <div class="card"><b>How it is planned on this head</b><p style="margin:6px 0 8px">${esc(a.how)}</p>
      <div class="checks">${a.checks.map(c => `<div class="ck ${c.ok ? 'ok' : 'no'}"><span class="mk">${c.ok ? '✓' : '!'}</span><span>${esc(c.label)}<br><small>${esc(String(c.value))}${typeof c.value === 'number' ? '' : ''} · expected ${esc(c.expect)}</small></span></div>`).join('')}</div>
      ${a.alt ? `<div class="acts"><button id="altBtn" class="${S.showAlt ? 'on' : ''}">${S.showAlt ? 'Hide' : 'Show'} ${esc(a.alt.name.toLowerCase())}</button></div><p class="note">${esc(a.alt.note)}</p>` : ''}
      <p class="note">Landmarks are measured on this head: skull points from the fitted skull (±3 mm), brain, sinus and nerve points from the MRI. ${S.showLm ? '' : ''}<button id="lmBtn" class="linkish">${S.showLm ? 'Hide' : 'Show'} landmarks</button></p></div>
    <div class="card"><b>Trajectory</b> <span class="mono">${a.L.toFixed(0)} mm</span> from scalp to target.
-     <div class="acts"><button id="sv">Surgeon's view</button><button id="ov">Overview</button><button id="kh" class="${S.keyhole ? 'on' : ''}">Show opening</button></div>
+     <div class="acts"><button id="sv">Surgeon's view</button><button id="dv">Clear the corridor</button><button id="ov">Overview</button><button id="cp" class="${S.slice === 'path' ? 'on' : ''}">Cut along the path</button><button id="kh" class="${S.keyhole ? 'on' : ''}">Show opening</button></div>
      <label class="note" style="display:block;margin-top:6px">Probe depth <span class="mono" id="pd">${atT.toFixed(0)} mm</span></label>
      <input type="range" id="probe" min="0" max="${a.L.toFixed(1)}" step="0.5" value="${atT}" style="width:100%;accent-color:#40ebc8">
      <p style="margin:4px 0 0">Tip is in: <b id="tipIn">${esc(at ? at.nm : '—')}</b></p></div>
@@ -873,10 +1005,12 @@ function renderApproaches() {
    <h3>At risk</h3><div class="chips">${a.risk.map(r => { const c = S.structs.filter(x => x.mesh && x.full.toLowerCase().includes(r.toLowerCase())), sd = a.entry[0] < 0 ? 'L' : 'R', s = c.find(x => x.side === sd) || c[0]; return s ? `<button class="chip" data-k="${esc(s.key)}">${esc(r)}</button>` : `<span class="chip">${esc(r)}</span>`; }).join('')}</div>
    <p class="pearl">${esc(a.pearl)}</p>
    <p class="note">${a.ref ? `Rhoton: ${esc(a.ref)}. Paraphrased; page numbers are those of the one-volume PDF.` : esc(a.src || '')}</p>`;
-  $('#back').onclick = () => { S.appr = null; G.key = null; G.tube = null; G.tube2 = null; S.showAlt = false; renderSide(); G.need = true; schedule(); MV.views.forEach(x => x.dirty = true); scheduleMV(); };
-  $('#sv').onclick = () => surgeonView(); $('#ov').onclick = overview;
+  $('#back').onclick = () => { if (S.slice === 'path') setSlice('off'); S.appr = null; G.key = null; G.tube = null; G.tube2 = null; S.showAlt = false; renderSide(); G.need = true; schedule(); MV.views.forEach(x => x.dirty = true); scheduleMV(); };
+  $('#bigpic').onclick = () => { const d = $('#picdlg'); d.querySelector('img').src = `img/${a.id}-full.webp`; d.querySelector('img').alt = a.name; d.showModal(); };
+  $('#sv').onclick = () => surgeonView(); $('#ov').onclick = overview; $('#dv').onclick = () => { dissect(); setSheet('peek'); };
   if ($('#altBtn')) $('#altBtn').onclick = () => { S.showAlt = !S.showAlt; G.tube2 = S.showAlt ? buildTube(a.entry, a.alt.tip, 0.8) : null; renderApproaches(); G.need = true; schedule(); MV.views.forEach(x => x.dirty = true); scheduleMV(); };
   $('#lmBtn').onclick = () => { S.showLm = !S.showLm; renderApproaches(); schedule(); };
+  $('#cp').onclick = () => { if (S.slice === 'path') { setSlice('off'); overview(); } else { setSlice('path', true); overview(); } renderApproaches(); setSheet('peek'); };
   $('#kh').onclick = () => { S.keyhole = !S.keyhole; $('#kh').classList.toggle('on', S.keyhole); G.need = true; schedule(); };
   $('#probe').oninput = e => probeTo(+e.target.value);
   el.querySelectorAll('.seg').forEach(r => r.onclick = () => { const s = a.segs[+r.dataset.i]; probeTo((s.from + s.to) / 2); });
@@ -888,16 +1022,36 @@ function openApproach(id) {
   G.tube = buildTube(a.entry, a.target, 0.9);
   G.key = { p: a.entry, d: a.din, r: a.r, len: a.L, kind: a.kind };
   setCross(a.target); renderSide(); $('#side').scrollTop = 0; setSheet('peek');
-  pushUndo(); S.ov.clear(); S.iso = null; S.depth = 2; $('#depth').value = 2; afterVis();
+  pushUndo(); S.ov.clear(); S.iso = null; S.depth = 2; S.ghostPeel = $('#ghostPeel').checked = true; $('#depth').value = 2; afterVis();
   overview();
+}
+// ---------------- dissection view ----------------
+// Opens the approach the way a dissection does: whatever fills the corridor is taken out whole, while the main vessels, nerves, inner ear and target stay.
+const MINOR = /branch|central|sulcus|parietal|prefrontal|frontobasal|temporal artery|occipital artery|perforating|geniculate|splenial|callosomarginal|medial choroidal|spinal/i, minor = s => s.sys === 'artery' && MINOR.test(s.name);
+const ORBITAL = /supra-?orbital|trochlear nerve$|nasociliary|ciliary|lacrimal nerve|frontal nerve|ethmoidal nerve/i, FRONTAL = new Set(['pterional', 'orbitozygomatic', 'transcavernous', 'subfrontal', 'antfrontal', 'transbasal', 'extfrontal', 'orbitofrontal']);
+function clearCorridor(a, r, stop = 5) {
+  const pic = structAt(a.target); S.ghostPeel = false; S.ov.clear(); S.iso = null; S.depth = 2;
+  for (const s of S.structs) {
+    if (!s.mesh) continue;
+    if (s.sys === 'dura' || minor(s) || (FRONTAL.has(a.id) && s.sys === 'nerve' && s.name !== 'Trochlear nerve' && ORBITAL.test(s.name))) { S.ov.set(s.key, 0); continue; }
+    if (s === pic || ['artery', 'vein', 'nerve', 'ear', 'eye', 'bone', 'muscle', 'skin', 'brainstem'].includes(s.sys)) continue;
+    const p = s.mesh.pos; let hit = 0;
+    for (let i = 0; i < p.length && hit < 4; i += 9) { const w = sub([p[i], p[i + 1], p[i + 2]], a.entry), t = dot(w, a.din); if (t > 0 && t < a.L - stop && len(sub(w, mul(a.din, t))) < r * 0.8) hit++; }
+    if (hit > 3) S.ov.set(s.key, 0);
+  }
+  G.key = { p: a.entry, d: a.din, r, len: a.L + 3, olen: a.L - 1, kind: a.kind, rin: 0.01, keep: () => true };
+}
+const openR = a => a.kind === 'burr' ? 7 : a.open || Math.max(20, a.r * 1.25);
+function dissect() {
+  const a = S.appr; pushUndo(); if (S.slice !== 'off') setSlice('off'); S.keyhole = true; clearCorridor(a, openR(a)); $('#depth').value = 2; $('#ghostPeel').checked = false; afterVis(); surgeonView(a.L + 90);
 }
 function overview() {
   const a = S.appr; if (!a) return; const side = norm(cross(a.d, [0, 0, 1])); let v = len(side) < 0.1 ? [1, 0, 0] : side; if (a.entry[0] * v[0] < 0) v = mul(v, -1); const dv = norm(add(v, mul(a.d, 0.5)));
   animCam({ t: mean([a.entry, a.target]), yaw: Math.atan2(dv[0], dv[1]), pitch: Math.asin(clamp(dv[2], -1, 1)) * 0.6 + 0.15, dist: 400 });
 }
-function surgeonView() {
+function surgeonView(dist) {
   const a = S.appr; if (!a) return; const d = a.d;
-  animCam({ t: a.target, yaw: Math.atan2(d[0], d[1]), pitch: Math.asin(clamp(d[2], -1, 1)), dist: a.L + 170 });
+  animCam({ t: a.target, yaw: Math.atan2(d[0], d[1]), pitch: Math.asin(clamp(d[2], -1, 1)), dist: dist || a.L + 170 });
 }
 
 // ---------------- quiz ----------------
@@ -1011,8 +1165,12 @@ function loadBP3D(j, bytes) {
     s.pend = { pos, idx };
   }
 }
+function faceOut(p, I) { // some traced surfaces are wound inside-out: a negative volume gives them away
+  let v = 0; for (let i = 0; i < I.length; i += 3) { const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3; v += p[a] * (p[b + 1] * p[c + 2] - p[b + 2] * p[c + 1]) - p[a + 1] * (p[b] * p[c + 2] - p[b + 2] * p[c]) + p[a + 2] * (p[b] * p[c + 1] - p[b + 1] * p[c]); }
+  if (v < 0) for (let i = 0; i < I.length; i += 3) { const t = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = t; }
+}
 function upload3D() {
-  for (const s of S.structs) if (s.pend) { const { pos, idx } = s.pend; s.mesh = mkMesh(pos, vertexNormals(pos, idx), new Uint8Array(pos.length / 3), idx); bounds(s); s.pend = null; }
+  for (const s of S.structs) if (s.pend) { const { pos, idx } = s.pend; faceOut(pos, idx); s.mesh = mkMesh(pos, vertexNormals(pos, idx), new Uint8Array(pos.length / 3), idx); bounds(s); s.pend = null; }
   // MRI volume texture for the 3D slice
   G.volTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_3D, G.volTex);
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
@@ -1023,7 +1181,7 @@ function upload3D() {
 }
 function initDone() {
   initMV(); const ac = [0, 0, 0]; setCross(ac);
-  window.NA = { S, G, KB };
+  window.NA = { S, G, KB, gl, cv, draw, pickPass, capHit, hitMesh, rayAt, camVecs, tanFov, structAt, mode, openApproach, setSlice, clearCorridor, minor, openR, schedule, buildTube };
 }
 renderTicks(); resize(); showMode(); setView('split'); placeSearch(); boot();
 }

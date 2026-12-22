@@ -8,9 +8,10 @@ An interactive 3D head-and-brain atlas for learning neurosurgical anatomy. It is
 
 ## What's in it
 
-- **Anatomy:** 300+ labelled structures (cortex by gyrus, deep nuclei, ventricles, brainstem, cerebellar lobules), plus 108 arteries, 13 dural sinuses and deep veins, the falx and tentorium, cranial nerves II–XII, the cochlea and semicircular canals, and 27 bones. Peel layers, fade, isolate, and cut with an MRI slice.
+- **Anatomy:** 300+ labelled structures (cortex by gyrus, deep nuclei, ventricles, brainstem, cerebellar lobules), plus 108 arteries, 13 dural sinuses and deep veins, the falx and tentorium, cranial nerves II–XII, the cochlea and semicircular canals, and 27 bones. Peel layers, fade and isolate.
+- **Scrolling through the 3D model:** cut the model axially, coronally or sagittally and scroll the cut through the head, with the MRI following. The cut face is filled from the label map and stays clickable; sulci, ventricles and cisterns stay open, so the anatomy behind the cut shows in depth. Vessels, nerves and deep nuclei can be raised out of the cut. The MRI can be laid on the cut face instead.
 - **Linked MRI:** T1 and T2 with a label overlay. Click on the MRI to select a structure, including the skull bones.
-- **Approaches:** 47 approaches in seven groups, with a filter: ventricular and pineal, frontal/orbital/Sylvian, temporal, midline skull base, temporal bone and cerebellopontine angle, fourth ventricle and foramen magnum, and DBS. Each is planned on this head: the target is read on the MRI, the entry follows Rhoton's landmarks, and the checks show what the line clears or crosses. EVD and DBS plans follow standard practice, which Rhoton does not cover.
+- **Approaches:** 47 approaches in seven groups, with a filter: ventricular and pineal, frontal/orbital/Sylvian, temporal, midline skull base, temporal bone and cerebellopontine angle, fourth ventricle and foramen magnum, and DBS. Each is planned on this head: the target is read on the MRI, the entry follows Rhoton's landmarks, and the checks show what the line clears or crosses. EVD and DBS plans follow standard practice, which Rhoton does not cover. Each has a picture made from this head's 3D model (not from Rhoton's figures), a view with the corridor cleared, and a cut along the path.
 - **Quiz:** name-it and find-it modes.
 - **Phones and tablets:** a touch layout with the 3D view and the linked MRI on one screen, a panel that swipes up for details, slice sliders, and pinch, pan and double-tap gestures. Touch devices fetch the 4 MB T2 scan only when it is asked for.
 
@@ -49,6 +50,7 @@ To regenerate the data in `dist/data/` from the original sources (needs Python 3
    python3 -I tools/plan_approaches.py
    node tools/build.js
    ```
+3. Redraw the approach pictures in `dist/img/` if anything they show has changed: serve `dist/` on port 8767, run `python3 tools/approach_pictures.py dist/img`, and follow the note at the top of that file.
 
 `data/bp3d_index.json` (the structure index built from the BodyParts3D parts list) and `data/bp3d_affine.json` (the fitted transform) are committed, so step 2 can be re-run without the parts list. `tools/rhoton_audit.py` prints extra anatomical measurements for checking. `tools/plan_approaches.py` (which runs `tools/plan_rhoton.py`) also writes `data/approach_report.txt`, a plain-text log of every landmark, trajectory and check.
 
@@ -62,6 +64,7 @@ To regenerate the data in `dist/data/` from the original sources (needs Python 3
 - The Approaches tab lists this head's measurements beside Rhoton's. Several fall outside his ranges and are flagged: the right temporal horn sits 37 mm behind the pole (25–30), A1 is 20 and 23 mm long (7–18), and the chiasm is 6.6 mm from the anterior commissure (8–12).
 - The inion is placed by Rhoton's rule, about 1 cm below the lower edge of the torcula, not measured independently.
 - The subthalamic and red nuclei in the original label map did not match the dark nuclei on the T2, so both were re-traced from the T2 (`tools/retrace_nuclei.py`). The STN plan now targets the nucleus directly and shows the standard 12 / −2 / −4 coordinate beside it.
+- In the approach pictures, brain that fills the corridor and small arterial branches are taken out so the main vessels and nerves can be seen. Their labels are read back from the rendered structures.
 - Every target was checked by eye in three planes on T1 and T2. The lines are straight and simplified: real operations retract, drill and change angle, so brain or bone on the line is often moved or removed rather than crossed.
 - The scan ends at the nostril in front and in the upper neck below. Endonasal and transcervical distances are therefore shorter than in life.
 - **Kocher's point:** placed 1 cm in front of the coronal suture in the mid-pupillary line (11 mm in front, 29 mm off midline here). The planned tip lies in the CSF of the right frontal horn, just in front of the foramen of Monro, 63 mm from the scalp. This is standard ventriculostomy teaching, not from Rhoton. The classic freehand aim (medial canthus plus ear canal) misses this volunteer's normal-sized ventricles by about 10 mm laterally. You can toggle it on to see this; it works when the ventricles are dilated.
