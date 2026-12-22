@@ -653,13 +653,13 @@ function renderSide() {
 function renderSel() {
   const el = $('#selcard'); if (!el) return; const s = S.sel;
   if (!s) { el.innerHTML = `<div class="card"><h2>Pick a structure</h2><p class="note">Click anything in 3D or on the MRI, or search above. Peel layers with the slider; the MRI follows every click.</p><p class="note">${S.structs.length} structures · real 3T MRI of one volunteer.</p></div>`; return; }
-  const [desc, pearl, def] = s.info, srcNote = s.src === 'bp3d' ? 'BodyParts3D model fitted to this head (expect 2–3 mm misfit).' : s.src === 'head' ? 'Built from the MRI head outline.' : 'Segmented on this MRI (SPL/PNL atlas).';
+  const [desc, pearl, def, ref] = s.info, srcNote = s.src === 'mri' ? 'Traced on this person’s MRI.' : s.src === 'rhoton' ? 'Modelled: course follows Rhoton’s description between points seen on this MRI. The fine path is approximate.' : s.src === 'bp3d' ? (s.sys === 'artery' ? 'BodyParts3D branch, moved to follow the arteries traced on this MRI. Its exact course is not this person’s.' : 'BodyParts3D model fitted to this head (expect 2–3 mm misfit).') : s.src === 'head' ? 'Built from the MRI head outline.' : 'Segmented on this MRI (SPL/PNL atlas).';
   const vol = s.vox ? `${(s.vox / 1000).toFixed(s.vox < 1000 ? 2 : 1)} cm³ · ` : '';
   const q = encodeURIComponent(s.name.replace(/\s*\(.*?\)\s*/g, ' ').replace(/,.*$/, '').trim());
   el.innerHTML = `<div class="card"><h2>${esc(s.name)}</h2>
     <div class="chips">${s.side ? `<span class="chip">${s.side === 'L' ? 'Left' : 'Right'}</span>` : ''}${sysChip(s)}</div>
     <div class="acts"><button id="aFocus">Focus</button><button id="aHide">Hide</button><button id="aFade">Fade</button><button id="aIso">Isolate</button>${s.lab ? '<button id="aMri">Centre MRI</button>' : ''}</div>
-    ${desc ? `<p>${esc(desc)}</p>` : ''}${pearl ? `<p class="pearl">${esc(pearl)}</p>` : ''}${def ? `<p class="def">If injured: ${esc(def)}</p>` : ''}
+    ${desc ? `<p>${esc(desc)}</p>` : ''}${pearl ? `<p class="pearl">${esc(pearl)}</p>` : ''}${def ? `<p class="def">If injured: ${esc(def)}</p>` : ''}${ref ? `<p class="note">Rhoton: ${esc(ref)}</p>` : ''}
     <p class="note mono">${vol}x ${fmt(s.c[0])} · y ${fmt(s.c[1])} · z ${fmt(s.c[2])} mm from the anterior commissure</p>
     <p class="note">${srcNote} <a href="https://radiopaedia.org/search?lang=us&scope=articles&q=${q}" target="_blank" rel="noopener">Look up on Radiopaedia</a></p></div>`;
   $('#aFocus').onclick = () => { ensureVisible(s); focusOn(s); };
@@ -704,7 +704,7 @@ function computeApproach(a) {
   const P = S.plan && S.plan.approaches[a.id]; if (!P) return null;
   const entry = P.entry, target = P.target, din = norm(sub(target, entry)), d = mul(din, -1), L = len(sub(target, entry));
   const near = [];
-  for (const s of S.structs) if (s.sys === 'artery' && s.mesh) {
+  for (const s of S.structs) if ((s.sys === 'artery' || s.sys === 'vein') && s.mesh) {
     const p = s.mesh.pos; let best = 1e9, at = 0;
     for (let i = 0; i < p.length; i += 6) { const q = [p[i], p[i + 1], p[i + 2]], w = sub(q, entry), t = clamp(dot(w, din), 0, L), dd = len(sub(w, mul(din, t))); if (dd < best) { best = dd; at = t; } }
     if (best < 5) near.push([best, s, at]);
@@ -715,7 +715,8 @@ function computeApproach(a) {
 function renderApproaches() {
   const el = $('#side'), a = S.appr;
   if (!a) {
-    el.innerHTML = `<h2>Neurosurgical approaches</h2><p class="note">Each one is planned on this real head: the target is taken from the labelled anatomy, the entry is where the planned direction meets the scalp, and the corridor lists every structure the trajectory crosses.</p>` +
+    el.innerHTML = `<h2>Neurosurgical approaches</h2><p class="note">Each one is planned on this real head: the target is taken from the MRI anatomy, the entry is where the planned direction meets the scalp, and the corridor lists every structure the trajectory crosses. Skull-base and open approaches follow Rhoton; EVD and DBS targets follow standard practice.</p>` +
+      (S.plan.qa ? `<details class="card"><summary><b>How this head compares with Rhoton</b></summary><p class="note">Measured here against the values he reports. Differences are shown, not hidden.</p><div class="checks">${S.plan.qa.map(c => `<div class="ck ${c.ok ? 'ok' : 'no'}"><span class="mk">${c.ok ? '✓' : '!'}</span><span>${esc(c.label)}<br><small>${esc(c.value)} · Rhoton ${esc(c.rhoton)} (p. ${esc(c.page)})</small></span></div>`).join('')}</div></details>` : '') +
       KB.APPROACHES.map(x => `<div class="card" style="cursor:pointer" data-a="${x.id}"><b>${esc(x.name)}</b><p class="note">${esc(x.indication)}</p></div>`).join('');
     el.querySelectorAll('[data-a]').forEach(c => c.onclick = () => openApproach(c.dataset.a));
     return;
@@ -727,17 +728,18 @@ function renderApproaches() {
    <div class="card"><b>How it is planned on this head</b><p style="margin:6px 0 8px">${esc(a.how)}</p>
      <div class="checks">${a.checks.map(c => `<div class="ck ${c.ok ? 'ok' : 'no'}"><span class="mk">${c.ok ? '✓' : '!'}</span><span>${esc(c.label)}<br><small>${esc(String(c.value))}${typeof c.value === 'number' ? '' : ''} · expected ${esc(c.expect)}</small></span></div>`).join('')}</div>
      ${a.alt ? `<div class="acts"><button id="altBtn" class="${S.showAlt ? 'on' : ''}">${S.showAlt ? 'Hide' : 'Show'} ${esc(a.alt.name.toLowerCase())}</button></div><p class="note">${esc(a.alt.note)}</p>` : ''}
-     <p class="note">Landmarks are measured on this head: skull points from the fitted skull (±3 mm), brain points from the MRI labels. ${S.showLm ? '' : ''}<button id="lmBtn" class="linkish">${S.showLm ? 'Hide' : 'Show'} landmarks</button></p></div>
+     <p class="note">Landmarks are measured on this head: skull points from the fitted skull (±3 mm), brain, sinus and nerve points from the MRI. ${S.showLm ? '' : ''}<button id="lmBtn" class="linkish">${S.showLm ? 'Hide' : 'Show'} landmarks</button></p></div>
    <div class="card"><b>Trajectory</b> <span class="mono">${a.L.toFixed(0)} mm</span> from scalp to target.
      <div class="acts"><button id="sv">Surgeon's view</button><button id="ov">Overview</button><button id="kh" class="${S.keyhole ? 'on' : ''}">Show opening</button></div>
      <label class="note" style="display:block;margin-top:6px">Probe depth <span class="mono" id="pd">${atT.toFixed(0)} mm</span></label>
      <input type="range" id="probe" min="0" max="${a.L.toFixed(1)}" step="0.5" value="${atT}" style="width:100%;accent-color:#40ebc8">
      <p style="margin:4px 0 0">Tip is in: <b id="tipIn">${esc(at ? at.nm : '—')}</b></p></div>
    <h3>Structures along the path</h3><div class="path">${a.segs.map((s, i) => `<div class="seg ${at === s ? 'at' : ''}" data-i="${i}"><span class="mono">${s.from.toFixed(0)} mm</span><span>${esc(s.nm)}</span><span class="bar" style="width:${Math.max(4, (s.to - s.from) * 1.6)}px"></span></div>`).join('')}</div>
-   ${a.near.length ? `<h3>Arteries within 5 mm of the line</h3>${a.near.slice(0, 6).map(([d, s, t]) => `<p class="warn">${d.toFixed(1)} mm from the line at ${t.toFixed(0)} mm depth — ${esc(s.full)}</p>`).join('')}` : ''}
+   ${a.near.length ? `<h3>Vessels within 5 mm of the line</h3>${a.near.slice(0, 6).map(([d, s, t]) => `<p class="warn">${d.toFixed(1)} mm from the line at ${t.toFixed(0)} mm depth — ${esc(s.full)}</p>`).join('')}` : ''}
    <h3>Position</h3><p>${esc(a.position)}</p><h3>Steps</h3><ol class="steps">${a.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>
-   <h3>At risk</h3><div class="chips">${a.risk.map(r => { const s = S.structs.find(x => x.full.toLowerCase().includes(r.toLowerCase())); return s ? `<button class="chip" data-k="${esc(s.key)}">${esc(r)}</button>` : `<span class="chip">${esc(r)}</span>`; }).join('')}</div>
-   <p class="pearl">${esc(a.pearl)}</p>`;
+   <h3>At risk</h3><div class="chips">${a.risk.map(r => { const c = S.structs.filter(x => x.mesh && x.full.toLowerCase().includes(r.toLowerCase())), sd = a.entry[0] < 0 ? 'L' : 'R', s = c.find(x => x.side === sd) || c[0]; return s ? `<button class="chip" data-k="${esc(s.key)}">${esc(r)}</button>` : `<span class="chip">${esc(r)}</span>`; }).join('')}</div>
+   <p class="pearl">${esc(a.pearl)}</p>
+   <p class="note">${a.ref ? `Rhoton: ${esc(a.ref)}. Paraphrased; page numbers are those of the one-volume PDF.` : esc(a.src || '')}</p>`;
   $('#back').onclick = () => { S.appr = null; G.key = null; G.tube = null; G.tube2 = null; S.showAlt = false; renderSide(); G.need = true; schedule(); MV.views.forEach(x => x.dirty = true); scheduleMV(); };
   $('#sv').onclick = () => surgeonView(); $('#ov').onclick = overview;
   if ($('#altBtn')) $('#altBtn').onclick = () => { S.showAlt = !S.showAlt; G.tube2 = S.showAlt ? buildTube(a.entry, a.alt.tip, 0.8) : null; renderApproaches(); G.need = true; schedule(); MV.views.forEach(x => x.dirty = true); scheduleMV(); };
@@ -869,8 +871,8 @@ function loadBP3D(j, bytes) {
     const io = m.o + m.nv * 6, idx = m.u32 ? new Uint32Array(buf.slice(bytes.byteOffset + io, bytes.byteOffset + io + m.nt * 12)) : new Uint16Array(buf.slice(bytes.byteOffset + io, bytes.byteOffset + io + m.nt * 6));
     const raw = m.name; let side = /^left /i.test(raw) ? 'L' : /^right /i.test(raw) ? 'R' : ''; if (!side) side = / left /i.test(raw) ? 'L' : / right /i.test(raw) ? 'R' : '';
     let name = raw.replace(/\b(left|right) /gi, '').trim(); name = name.charAt(0).toUpperCase() + name.slice(1);
-    const sys = { bone: 'bone', teeth: 'bone', artery: 'artery', nerve: 'nerve', dura: 'dura', eye: 'eye' }[m.g];
-    const s = addStruct({ key: 'bp:' + raw, name, side, sys, src: 'bp3d', raw });
+    const sys = { bone: 'bone', teeth: 'bone', artery: 'artery', nerve: 'nerve', dura: 'dura', eye: 'eye', vein: 'vein' }[m.g];
+    const s = addStruct({ key: 'bp:' + raw, name, side, sys, src: m.s || 'bp3d', raw });
     if (m.g === 'dura') s.defGhost = true, s.ghostA = 0.35;
     s.pend = { pos, idx };
   }

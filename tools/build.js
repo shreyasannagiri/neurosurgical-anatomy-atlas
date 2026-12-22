@@ -21,8 +21,10 @@ fs.writeFileSync(path.join(R, 'dist/credits.html'), `<!DOCTYPE html><html lang="
 <pre>All or portions of this licensed product (such portions are the "Software") have been obtained under license from The Brigham and Women's Hospital, Inc. and are subject to the following terms and conditions:
 
 ${esc(partB)}</pre>
-<h2>BodyParts3D (skull, arteries, cranial nerves, tentorium, eye parts)</h2>
+<h2>BodyParts3D (skull, smaller arteries, orbital nerves, eye parts)</h2>
 <p>BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International (<a href="https://creativecommons.org/licenses/by/4.0/">licence</a>; <a href="https://dbarchive.biosciencedbc.jp/en/bodyparts3d/">source</a>). Mitsuhashi N, et al. BodyParts3D: 3D structure database for anatomical concepts. Nucleic Acids Res. 2009;37:D782–5.</p>
-<p><b>Modifications:</b> selected head structures were simplified and fitted to the atlas head with an affine transform (median surface error about 2 mm); skull bones were nudged outward where they overlapped the brain. Teeth were merged into upper and lower sets.</p>
+<p><b>Modifications:</b> selected head structures were simplified and fitted to the atlas head with an affine transform (median surface error about 2 mm); skull bones were nudged outward where they overlapped the brain. Smaller arterial branches were then moved to follow arteries traced on the atlas MRI and lifted out of the brain; the main arteries, dural sinuses, falx, tentorium and cranial nerves III–XII were made for this atlas and are not from BodyParts3D. Teeth were merged into upper and lower sets.</p>
+<h2>Anatomical reference</h2>
+<p>Rhoton AL Jr. Cranial Anatomy and Surgical Approaches. Neurosurgery / Lippincott Williams &amp; Wilkins, 2003. Used as a reference for relationships and measurements, which are paraphrased and cited by chapter and page. No text or figures are reproduced; no endorsement is implied.</p>
 </body></html>`);
 console.log('built', (html.length / 1024).toFixed(0) + ' KB', 'data', (total / 1e6).toFixed(1) + ' MB');

@@ -164,7 +164,7 @@ kbd{font-family:"JetBrains Mono",monospace;font-size:12px;background:var(--panel
 <body>
 <div id="load"><div class="box">
   <h1>Neurosurgical anatomy atlas</h1>
-  <p class="note">Real 3T MRI and an expert-labelled atlas of one healthy volunteer, with the skull, arteries and nerves fitted around it.</p>
+  <p class="note">Real 3T MRI and an expert-labelled atlas of one healthy volunteer, with the main vessels, sinuses and cranial nerves traced on the same MRI and the skull fitted around it.</p>
   <div class="bar"><div id="lbar"></div></div>
   <div id="lmsg" class="note">Starting…</div>
 </div></div>
@@ -216,8 +216,9 @@ kbd{font-family:"JetBrains Mono",monospace;font-size:12px;background:var(--panel
   <h2>Controls and sources</h2>
   <p><b>3D view.</b> Drag to rotate, right-drag or Shift-drag to pan, scroll or pinch to zoom. Click a structure to select it and send the MRI crosshair there. Double-click to focus. The slider peels skin → muscle → skull → brain → white matter → deep structures. Keys: <kbd>H</kbd> hide, <kbd>F</kbd> fade, <kbd>I</kbd> isolate, <kbd>Esc</kbd> deselect, <kbd>Ctrl Z</kbd> undo.</p>
   <p><b>MRI.</b> Click or drag to move the crosshair, scroll to change slice, Ctrl-scroll or pinch to zoom, Shift-drag to pan, right-drag to change brightness and contrast, double-click to reset.</p>
-  <p><b>Data.</b> MRI (T1 MPRAGE and T2, 1 mm) and labels: SPL/PNL Brain Atlas, Surgical Planning Laboratory and Psychiatry Neuroimaging Laboratory, Brigham and Women's Hospital — one healthy volunteer. Resampled, cropped and intensity-normalised; surfaces built in your browser from the labels. Skull, arteries, cranial nerves, tentorium and eye parts: BodyParts3D, © The Database Center for Life Science, licensed under CC Attribution 4.0 International — modified (simplified and affinely fitted to this head, so expect 2–3 mm misfit). <a href="credits.html" target="_blank" rel="noopener">Full licence terms</a>.</p>
-  <p class="note">For learning only, not for clinical use. Dural sinuses, the falx and most lower cranial nerves are not in either dataset, so they are not shown.</p>
+  <p><b>Data.</b> MRI (T1 MPRAGE and T2, 1 mm) and labels: SPL/PNL Brain Atlas, Surgical Planning Laboratory and Psychiatry Neuroimaging Laboratory, Brigham and Women's Hospital — one healthy volunteer. Resampled, cropped and intensity-normalised; surfaces built in your browser from the labels. Main arteries, dural sinuses, deep veins, falx, tentorium and cranial nerves III–XII: traced or modelled for this atlas on the same MRI. Skull, smaller arterial branches, orbital nerves and eye parts: BodyParts3D, © The Database Center for Life Science, licensed under CC Attribution 4.0 International — modified (simplified and fitted to this head, so expect 2–3 mm misfit; branches moved to follow the traced arteries). <a href="credits.html" target="_blank" rel="noopener">Full licence terms</a>.</p>
+  <p><b>Reference.</b> Relationships, measurements and open approaches were checked against Rhoton AL Jr, <i>Cranial Anatomy and Surgical Approaches</i>. Facts are paraphrased with chapter and page; no text or figures are reproduced, and the atlas is not endorsed by the author or publisher.</p>
+  <p class="note">For learning only, not for clinical use. Each structure’s card says whether it was segmented, traced, modelled or fitted.</p>
   <form method="dialog"><button>Close</button></form>
 </dialog>
 <script id="src-kbold">/*KBOLD*/</script>

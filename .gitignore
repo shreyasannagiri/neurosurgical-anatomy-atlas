@@ -6,3 +6,5 @@ data/bp3d/
 *.npy
 __pycache__/
 .DS_Store
+# Fitted meshes before the vessel and nerve rebuild (made by prep_bp3d.py)
+data/bp3d_base.*

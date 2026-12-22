@@ -1,6 +1,6 @@
 """Select head structures from BodyParts3D, fit them to the atlas head, simplify and pack.
 
-Writes dist/data/bp3d.png (byte stream) and dist/data/bp3d.json (directory).
+Writes data/bp3d_base.png + .json; tools/neurovascular.py turns these into dist/data/bp3d.*
 Per mesh: uint16 x3 quantised positions, then uint16 (or uint32 when large) triangle indices.
 """
 import json, os, re, sys
@@ -105,8 +105,8 @@ for name, g, V, F in meshes:
     dirx.append({'name': name, 'g': g, 'o': len(buf), 'nv': int(len(V)), 'nt': int(len(F)), 'u32': big})
     buf += q.tobytes(); buf += I.tobytes()
     if len(buf) % 4: buf += b'\0' * (4 - len(buf) % 4)
-size = png_bytes(os.path.join(ROOT, 'dist/data/bp3d.png'), np.frombuffer(bytes(buf), np.uint8))
-json.dump({'lo': lo.round(4).tolist(), 'sc': sc.tolist(), 'bytes': len(buf), 'meshes': dirx}, open(os.path.join(ROOT, 'dist/data/bp3d.json'), 'w'), separators=(',', ':'))
+size = png_bytes(os.path.join(ROOT, 'data/bp3d_base.png'), np.frombuffer(bytes(buf), np.uint8))
+json.dump({'lo': lo.round(4).tolist(), 'sc': sc.tolist(), 'bytes': len(buf), 'meshes': dirx}, open(os.path.join(ROOT, 'data/bp3d_base.json'), 'w'), separators=(',', ':'))
 tot = sum(m['nt'] for m in dirx)
 print(len(dirx), 'meshes,', tot, 'triangles,', f'{len(buf)/1e6:.2f} MB raw -> {size/1e6:.2f} MB png')
 from collections import Counter
