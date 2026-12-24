@@ -229,7 +229,7 @@ kbd{font-family:"JetBrains Mono",monospace;font-size:12px;background:var(--panel
   #layerbox.open{display:flex}
   #posebox,body[data-pose="1"] #posebox{display:none;left:8px;right:8px;transform:none;bottom:60px;width:auto;max-width:440px;background:rgba(18,22,29,.95);padding:8px 10px}
   #posebox.open,body[data-pose="1"] #posebox.open,body[data-pose="1"] #layerbox.open{display:flex}
-  #posebox .pgrid input{height:28px}#posebox .pgrid label{min-height:0}#posebox .pgrid{order:2}#poseBtn{display:none}#posebox .phd button{min-width:40px;min-height:38px}#posebox .phd{flex-wrap:wrap}#posebox .phd .seg2{order:3;flex:1 1 100%}#posebox .phd .seg2 button{flex:1;padding:3px 4px}#posebox .pgrid{grid-template-columns:auto minmax(0,1fr) 72px}
+  #posebox .pgrid{gap:0 8px}#posebox .pgrid input{height:27px;min-height:0}#posebox .pgrid label{min-height:0}#posebox .pgrid{order:2}#poseBtn{display:none}#posebox .phd button{min-width:40px;min-height:38px}#posebox .phd{flex-wrap:wrap}#posebox .phd .seg2{order:3;flex:1 1 100%}#posebox .phd .seg2 button{flex:1;padding:3px 4px}#posebox .pgrid{grid-template-columns:auto minmax(0,1fr) 72px}
   #compass{left:4px;top:4px;bottom:auto;width:64px;height:64px}
   #layerbox .row{flex-wrap:wrap;gap:4px 10px}
   #layerbox input[type=range]{flex:1 1 100%;height:34px}
@@ -405,6 +405,7 @@ kbd{font-family:"JetBrains Mono",monospace;font-size:12px;background:var(--panel
         <div class="float" id="posebox">
           <div class="phd"><b>Head position</b><div class="seg2" id="poseSeg"></div><div class="seg2" id="poseActs"><button data-p="table">On the table</button><button data-p="scope">Microscope</button></div><button id="poseUsual">Usual position</button><button id="poseOff" aria-label="Take the head off the table">✕</button></div>
           <div class="pgrid"><label for="pz0">Turn face</label><input type="range" id="pz0" min="-180" max="180" step="1"><span class="mono" id="pv0"></span>
+          <label for="pz4">Turn body</label><input type="range" id="pz4" min="-180" max="180" step="1"><span class="mono" id="pv4"></span>
           <label for="pz1">Chin</label><input type="range" id="pz1" min="-40" max="40" step="1"><span class="mono" id="pv1"></span>
           <label for="pz2">Top of head</label><input type="range" id="pz2" min="-40" max="40" step="1"><span class="mono" id="pv2"></span>
           <label for="pz3">Table</label><input type="range" id="pz3" min="-10" max="80" step="1"><span class="mono" id="pv3"></span></div>
@@ -433,7 +434,7 @@ kbd{font-family:"JetBrains Mono",monospace;font-size:12px;background:var(--panel
   <h2>Controls and sources</h2>
   <p class="mouse"><b>3D view.</b> Drag to turn the model to any angle, Alt-drag (Option-drag on a Mac) or <kbd>[</kbd> <kbd>]</kbd> to tilt it, right-drag or Shift-drag to pan, scroll or pinch to zoom. Click a structure to select it and send the MRI crosshair there. Double-click to focus. The slider peels skin → muscle → skull → brain → white matter → deep structures. Keys: <kbd>H</kbd> hide, <kbd>F</kbd> fade, <kbd>I</kbd> isolate, <kbd>Esc</kbd> deselect, <kbd>Ctrl Z</kbd> undo.</p>
   <p class="mouse"><b>Scrolling through the model.</b> Pick Axial, Coronal or Sagittal under the 3D view, then scroll to move the cut through the head; the MRI moves with it. The side facing you is taken away, the cut face is filled in, and sulci, ventricles and cisterns stay open so you look down into the depth behind. Drag to tilt it. “Raise” lets vessels, nerves and deep nuclei stand up out of the cut. While a cut is on, Ctrl-scroll or pinch zooms; <kbd>↑</kbd> <kbd>↓</kbd> step 1 mm, <kbd>Page Up</kbd> <kbd>Page Down</kbd> 10 mm.</p>
-  <p><b>Operating position.</b> “Position” (the table button on a phone) lays the head on the operating table; the sliders turn the face, lift or drop the chin and the top of the head, and raise the table. Inside an approach, “On the table” starts from that operation’s usual position and “Microscope” looks down the opening the way the seated surgeon sees it, with the same side up. Drag to swing the microscope round the target; the panel says how far it is from vertical and whether the target is still in view. The compass shows which way the head points and where the floor is.</p>
+  <p><b>Operating position.</b> “Position” (the table button on a phone) lays the head on the operating table; the sliders turn the face, roll the body, lift or drop the chin and the top of the head, and raise the table. Inside an approach, “On the table” starts from that operation’s usual position and “Microscope” looks down the opening the way the seated surgeon sees it, with the same side up. Drag to swing the microscope round the target; the panel says how far it is from vertical and whether the target is still in view. The compass shows which way the head points and where the floor is.</p>
   <p class="mouse"><b>MRI.</b> Click or drag to move the crosshair, scroll to change slice, Ctrl-scroll or pinch to zoom, Shift-drag to pan, right-drag to change brightness and contrast, double-click to reset.</p>
   <p class="touch"><b>3D view.</b> Drag to turn the model to any angle, pinch to zoom, twist two fingers to tilt it, drag two fingers to move. Tap a structure to select it and send the MRI crosshair there; double-tap to zoom in on it. The buttons under the 3D view open the layers and slices, the viewing directions, and what a tap does (select, hide, fade or isolate).</p>
   <p class="touch"><b>Scrolling through the model.</b> Open the layers button, pick Axial, Coronal or Sagittal, then drag the slider at the right edge of the 3D view. The MRI moves with it. Turn the model to look down into the depth behind the cut.</p>
@@ -2126,11 +2127,11 @@ function buildBody(p, M) {
   for (const [z, k] of [[0, 0.96], [-8, 1], [-52, 1], [-60, 0.96]]) slab.push(Array.from({ length: 64 }, (_, i) => { const a = i / 64 * 2 * Math.PI, q = x => Math.sign(x) * Math.pow(Math.abs(x), 0.18); return head(add(add(mul(X, W * k * q(Math.cos(a))), mul(T, -600 + 540 * k * q(Math.sin(a)))), mul(N3, z - h))); }));
   dropMesh(G.table); G.table = loft(slab);
 }
-const PZ = ['turn', 'flex', 'vertex', 'table'];
-const PT = [v => v ? `${Math.abs(v)}° ${v > 0 ? 'left' : 'right'}` : 'face up', v => v ? `${Math.abs(v)}° ${v > 0 ? 'up' : 'down'}` : 'neutral', v => v ? `${Math.abs(v)}° ${v > 0 ? 'up' : 'down'}` : 'level', v => v ? `${Math.abs(v)}° ${v > 0 ? 'up' : 'down'}` : 'flat'];
+const PZ = ['turn', 'flex', 'vertex', 'table', 'body'], TWIST = 85; // TWIST: how far the face can turn on the shoulders before the rest has to follow
+const PT = [v => v ? `${Math.abs(v)}° ${v > 0 ? 'left' : 'right'}` : 'face up', v => v ? `${Math.abs(v)}° ${v > 0 ? 'up' : 'down'}` : 'neutral', v => v ? `${Math.abs(v)}° ${v > 0 ? 'up' : 'down'}` : 'level', v => v ? `${Math.abs(v)}° ${v > 0 ? 'up' : 'down'}` : 'flat', v => v ? Math.abs(v) === 180 ? 'on front' : `${Math.abs(v)}° ${v > 0 ? 'left' : 'right'}` : 'on back'];
 function syncPose() {
   const p = S.pose, a = S.appr; $('#poseBtn').classList.toggle('on', !!p); document.body.dataset.scope = S.scope ? '1' : '';
-  $('#poseActs').style.display = $('#poseUsual').style.display = a ? '' : 'none'; $('#poseSeg').style.display = a ? 'none' : ''; $('#poseOff').style.display = p ? '' : 'none';
+  $('#poseActs').style.display = $('#poseUsual').style.display = a ? '' : 'none'; $('#poseSeg').style.display = a ? 'none' : ''; $('#poseline').style.display = a ? '' : 'none'; $('#poseOff').style.display = p ? '' : 'none';
   $$('#poseActs button').forEach(b => b.classList.toggle('on', b.dataset.p === 'scope' ? !!S.scope : b.dataset.p === 'table' ? !!p && !S.scope : false));
   if ($('#tb')) { $('#tb').classList.toggle('on', !!p && !S.scope); $('#dv').classList.toggle('on', !!S.scope); }
   const q = p || (a ? poseOf(a.id) : mkPose(KB.POSES.supine[1]));
@@ -2177,7 +2178,7 @@ $('#poseOff').addEventListener('click', () => poseOff());
 function poseOff() { setPose(null); closePops(); if (S.appr) { closeCorridor(S.appr, 2); overview(); } else animCam({ yaw: 0.55, pitch: 0.2, up: [0, 0, 1], dist: 440, t: [0, -14, -14] }); }
 $$('#poseActs button').forEach(b => b.addEventListener('click', () => { const k = b.dataset.p; if (k === 'table') tableView(); else scopeView(); }));
 $('#poseUsual').addEventListener('click', () => { setPose(poseOf(S.appr.id)); if (S.scope) scopeView(); else tableView(); });
-PZ.forEach((k, i) => $('#pz' + i).addEventListener('input', e => { const had = S.pose, p = { ...(had || (S.appr ? poseOf(S.appr.id) : mkPose(KB.POSES.supine[1]))) }, v = +e.target.value; if (k === 'turn') p.body = clamp(p.body + v - p.turn, -180, 180); p[k] = v; if (had) setPose(p); else tableView(p); }));
+PZ.forEach((k, i) => $('#pz' + i).addEventListener('input', e => { const had = S.pose, p = { ...(had || (S.appr ? poseOf(S.appr.id) : mkPose(KB.POSES.supine[1]))) }, v = +e.target.value; p[k] = v; if (k === 'turn') p.body = clamp(p.body, v - TWIST, v + TWIST); if (k === 'body') p.turn = clamp(p.turn, v - TWIST, v + TWIST); if (had) setPose(p); else tableView(p); }));
 $$('#views button[data-r]').forEach(b => { let iv = 0; const r = +b.dataset.r, stop = () => { clearInterval(iv); iv = 0; };
   if (!r) { b.addEventListener('click', () => animCam({ b: G.cam.b, up: S.scope ? scopeUp(S.pose, poseM(S.pose)) : upAxis() })); return; }
   const go = () => { cancelAnimationFrame(camAnim); if (camJump) camJump(); roll(r * 0.035); G.need = true; schedule(); };

@@ -1126,11 +1126,11 @@ function buildBody(p, M) {
   for (const [z, k] of [[0, 0.96], [-8, 1], [-52, 1], [-60, 0.96]]) slab.push(Array.from({ length: 64 }, (_, i) => { const a = i / 64 * 2 * Math.PI, q = x => Math.sign(x) * Math.pow(Math.abs(x), 0.18); return head(add(add(mul(X, W * k * q(Math.cos(a))), mul(T, -600 + 540 * k * q(Math.sin(a)))), mul(N3, z - h))); }));
   dropMesh(G.table); G.table = loft(slab);
 }
-const PZ = ['turn', 'flex', 'vertex', 'table'];
-const PT = [v => v ? `${Math.abs(v)}° ${v > 0 ? 'left' : 'right'}` : 'face up', v => v ? `${Math.abs(v)}° ${v > 0 ? 'up' : 'down'}` : 'neutral', v => v ? `${Math.abs(v)}° ${v > 0 ? 'up' : 'down'}` : 'level', v => v ? `${Math.abs(v)}° ${v > 0 ? 'up' : 'down'}` : 'flat'];
+const PZ = ['turn', 'flex', 'vertex', 'table', 'body'], TWIST = 85; // TWIST: how far the face can turn on the shoulders before the rest has to follow
+const PT = [v => v ? `${Math.abs(v)}° ${v > 0 ? 'left' : 'right'}` : 'face up', v => v ? `${Math.abs(v)}° ${v > 0 ? 'up' : 'down'}` : 'neutral', v => v ? `${Math.abs(v)}° ${v > 0 ? 'up' : 'down'}` : 'level', v => v ? `${Math.abs(v)}° ${v > 0 ? 'up' : 'down'}` : 'flat', v => v ? Math.abs(v) === 180 ? 'on front' : `${Math.abs(v)}° ${v > 0 ? 'left' : 'right'}` : 'on back'];
 function syncPose() {
   const p = S.pose, a = S.appr; $('#poseBtn').classList.toggle('on', !!p); document.body.dataset.scope = S.scope ? '1' : '';
-  $('#poseActs').style.display = $('#poseUsual').style.display = a ? '' : 'none'; $('#poseSeg').style.display = a ? 'none' : ''; $('#poseOff').style.display = p ? '' : 'none';
+  $('#poseActs').style.display = $('#poseUsual').style.display = a ? '' : 'none'; $('#poseSeg').style.display = a ? 'none' : ''; $('#poseline').style.display = a ? '' : 'none'; $('#poseOff').style.display = p ? '' : 'none';
   $$('#poseActs button').forEach(b => b.classList.toggle('on', b.dataset.p === 'scope' ? !!S.scope : b.dataset.p === 'table' ? !!p && !S.scope : false));
   if ($('#tb')) { $('#tb').classList.toggle('on', !!p && !S.scope); $('#dv').classList.toggle('on', !!S.scope); }
   const q = p || (a ? poseOf(a.id) : mkPose(KB.POSES.supine[1]));
@@ -1177,7 +1177,7 @@ $('#poseOff').addEventListener('click', () => poseOff());
 function poseOff() { setPose(null); closePops(); if (S.appr) { closeCorridor(S.appr, 2); overview(); } else animCam({ yaw: 0.55, pitch: 0.2, up: [0, 0, 1], dist: 440, t: [0, -14, -14] }); }
 $$('#poseActs button').forEach(b => b.addEventListener('click', () => { const k = b.dataset.p; if (k === 'table') tableView(); else scopeView(); }));
 $('#poseUsual').addEventListener('click', () => { setPose(poseOf(S.appr.id)); if (S.scope) scopeView(); else tableView(); });
-PZ.forEach((k, i) => $('#pz' + i).addEventListener('input', e => { const had = S.pose, p = { ...(had || (S.appr ? poseOf(S.appr.id) : mkPose(KB.POSES.supine[1]))) }, v = +e.target.value; if (k === 'turn') p.body = clamp(p.body + v - p.turn, -180, 180); p[k] = v; if (had) setPose(p); else tableView(p); }));
+PZ.forEach((k, i) => $('#pz' + i).addEventListener('input', e => { const had = S.pose, p = { ...(had || (S.appr ? poseOf(S.appr.id) : mkPose(KB.POSES.supine[1]))) }, v = +e.target.value; p[k] = v; if (k === 'turn') p.body = clamp(p.body, v - TWIST, v + TWIST); if (k === 'body') p.turn = clamp(p.turn, v - TWIST, v + TWIST); if (had) setPose(p); else tableView(p); }));
 $$('#views button[data-r]').forEach(b => { let iv = 0; const r = +b.dataset.r, stop = () => { clearInterval(iv); iv = 0; };
   if (!r) { b.addEventListener('click', () => animCam({ b: G.cam.b, up: S.scope ? scopeUp(S.pose, poseM(S.pose)) : upAxis() })); return; }
   const go = () => { cancelAnimationFrame(camAnim); if (camJump) camJump(); roll(r * 0.035); G.need = true; schedule(); };
