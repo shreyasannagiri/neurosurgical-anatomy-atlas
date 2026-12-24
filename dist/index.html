@@ -442,7 +442,7 @@ kbd{font-family:"JetBrains Mono",monospace;font-size:12px;background:var(--panel
   <p class="mouse"><b>3D view.</b> Drag to turn the model to any angle, Alt-drag (Option-drag on a Mac) or <kbd>[</kbd> <kbd>]</kbd> to tilt it, right-drag or Shift-drag to pan, scroll or pinch to zoom. Click a structure to select it and send the MRI crosshair there. Double-click to focus. The slider peels skin → muscle → skull → brain → white matter → deep structures. Keys: <kbd>H</kbd> hide, <kbd>F</kbd> fade, <kbd>I</kbd> isolate, <kbd>Esc</kbd> deselect, <kbd>Ctrl Z</kbd> undo.</p>
   <p class="mouse"><b>Scrolling through the model.</b> Pick Axial, Coronal or Sagittal under the 3D view, then scroll to move the cut through the head; the MRI moves with it. The side facing you is taken away, the cut face is filled in, and sulci, ventricles and cisterns stay open so you look down into the depth behind. Drag to tilt it. “Raise” lets vessels, nerves and deep nuclei stand up out of the cut. While a cut is on, Ctrl-scroll or pinch zooms; <kbd>↑</kbd> <kbd>↓</kbd> step 1 mm, <kbd>Page Up</kbd> <kbd>Page Down</kbd> 10 mm.</p>
   <p><b>Operating position.</b> “Position” (the table button on a phone) lays the head on the operating table; the sliders turn the face, roll the body, lift or drop the chin and the top of the head, and raise the table. Inside an approach, “On the table” starts from that operation’s usual position and “Microscope” looks down the opening the way the seated surgeon sees it, with the same side up. Drag to swing the microscope round the target; the panel says how far it is from vertical and whether the target is still in view. The compass shows which way the head points and where the floor is.</p>
-  <p><b>Skin to brain.</b> With the head on the table, the layer buttons (the layers slider on a phone) show skin, muscle, skull, brain or deeper in that same position, with the planned opening drawn on. Inside an approach, ▶ operates: scalp flap and clips, muscle, burr holes, bone flap, dura, and it stops at the brain. ▶ again puts the retractors in and goes down to the target. ▶ a third time closes: dura sewn, bone flap back with plates and screws, scalp stapled. Drag the bar to any moment, or drag the picture to take over the camera. The order and the hardware follow Rhoton (pp. 9–19); flap outlines, instruments and plate positions are simplified for teaching, not a template.</p>
+  <p><b>Skin to brain.</b> With the head on the table, the layer buttons (the layers slider on a phone) show skin, muscle, skull, brain or deeper in that same position, with the planned opening drawn on. Inside an approach, ▶ operates: scalp flap and clips, muscle, stepped burr holes, the craniotome joining them, bone flap, dura, and it stops at the exposed, pulsing brain. ▶ again parts or lifts the brain with suction, bipolar and spatulas down to the target. ▶ a third time closes: dura sewn, bone flap back with plates and screws, scalp stapled. Drag the bar to any moment, or drag the picture to take over the camera. The order and the hardware follow Rhoton (pp. 9–19, 44–47). Flap outlines, instruments, how far the brain moves and plate positions are simplified for teaching, not a template.</p>
   <p class="mouse"><b>MRI.</b> Click or drag to move the crosshair, scroll to change slice, Ctrl-scroll or pinch to zoom, Shift-drag to pan, right-drag to change brightness and contrast, double-click to reset.</p>
   <p class="touch"><b>3D view.</b> Drag to turn the model to any angle, pinch to zoom, twist two fingers to tilt it, drag two fingers to move. Tap a structure to select it and send the MRI crosshair there; double-tap to zoom in on it. The buttons under the 3D view open the layers and slices, the viewing directions, and what a tap does (select, hide, fade or isolate).</p>
   <p class="touch"><b>Scrolling through the model.</b> Open the layers button, pick Axial, Coronal or Sagittal, then drag the slider at the right edge of the 3D view. The MRI moves with it. Turn the model to look down into the depth behind the cut.</p>
@@ -1067,52 +1067,86 @@ const gl = cv.getContext('webgl2', { antialias: true, alpha: true, premultiplied
 if (!gl) { $('#lmsg').textContent = 'This view needs WebGL2, which this browser does not provide.'; throw new Error('no webgl2'); }
 function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
 function prog_(vs, fs) { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.bindAttribLocation(p, 0, 'aP'); gl.bindAttribLocation(p, 1, 'aN'); gl.bindAttribLocation(p, 2, 'aO'); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name] = gl.getUniformLocation(p, a.name); } return { p, u }; }
+// How living tissue moves: the brain is drawn aside by the spatulas (one side, or parted along a line) and beats with the pulse.
+const TISSUE = `
+uniform vec3 uRO, uRD, uRE; uniform vec4 uRA, uRB; // uRA: start line, distance, both sides, opening radius. uRB: depth, limit for surface vessels, beat
+vec3 tissue(vec3 p){
+  vec3 d=p-uRO; float t=dot(d,uRD); vec3 q=d-t*uRD, o=vec3(0.0); float y=dot(q,uRE), R=uRA.w; vec3 X=q-y*uRE;
+  if(uRA.y>0.0){ float s=y-uRA.x, g=s>=0.0?1.0:-1.0; if(uRA.z>0.5||s>=0.0){ float a=s/(2.0*R), D=uRA.y*(uRA.z>0.5?0.5:1.0)*exp(-a*a)*exp(-dot(X,X)/(1.7*R*R))*(1.0-smoothstep(uRB.x-5.0,uRB.x+9.0,t)); if(uRB.y>0.0) D*=1.0-smoothstep(uRB.y-8.0,uRB.y,t);
+    o+=uRE*g*D+uRD*(0.10*D+(y*g>0.0?(2.0*abs(y)*D+D*D)/180.0:0.0)); } }
+  if(uRB.z!=0.0) o-=uRD*uRB.z*exp(-dot(q,q)/(2.4*R*R))*exp(-max(t,0.0)/40.0);
+  return o; }`;
 const VS = `#version 300 es
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in float aO;
-uniform mat4 uVP, uM; uniform int uMv; uniform vec4 uBH; uniform vec3 uBF, uBN; uniform float uBT, uBS, uBK;
+uniform mat4 uVP, uM; uniform int uMv; uniform vec4 uBH; uniform vec3 uBF, uBN; uniform float uBT, uBS, uBK; uniform vec4 uPush; uniform vec3 uPushV;
+${TISSUE}
 out vec3 vP; out vec3 vN; out float vO; out vec3 vW;
 void main(){ vP=aP; vO=aO; vec3 w=aP, n=aN;
   if(uMv==1){ // a soft flap rolled back over its hinge: uBH hinge and roll radius, uBF into the flap, uBN outward, uBT how far
-    vec3 d=aP-uBH.xyz; float s=max(dot(d,uBF),0.0), k0=dot(d,uBN); vec3 x=d-dot(d,uBF)*uBF-k0*uBN; float k=k0*uBK;
+    vec3 d=aP-uBH.xyz; float s=dot(d,uBF), k0=dot(d,uBN); if(s>0.0){ vec3 x=d-dot(d,uBF)*uBF-k0*uBN; float k=uBK<0.0 ? (k0<0.0 ? mix(k0,uBK*(1.0-exp(-k0/uBK)),min(1.0,s/3.0)) : k0) : k0*mix(1.0,uBK,min(1.0,s/15.0)); // below zero: thick muscle is squashed to that depth
     float th=min(s/uBH.w,uBT), e=(s-uBH.w*th)*uBS; vec3 f=uBF*cos(th)+uBN*sin(th), m=uBN*cos(th)-uBF*sin(th);
-    w=uBH.xyz+x+uBF*uBH.w*sin(th)+uBN*uBH.w*(1.0-cos(th))+f*e+m*k; float a=dot(aN,uBF), b=dot(aN,uBN); n=aN-a*uBF-b*uBN+a*f+b*m; }
+    w=uBH.xyz+x+uBF*uBH.w*sin(th)+uBN*uBH.w*(1.0-cos(th))+f*e+m*k; float a=dot(aN,uBF), b=dot(aN,uBN); n=aN-a*uBF-b*uBN+a*f+b*m; } }
   else if(uMv==2){ w=(uM*vec4(aP,1.0)).xyz; n=mat3(uM)*aN; }
+  if(uRA.w>0.0) w+=tissue(aP);
+  if(uPush.w>0.0){ vec3 d=aP-uPush.xyz; w+=uPushV*exp(-dot(d,d)/(uPush.w*uPush.w)); } // skin gives under a blade
   vN=n; vW=w; gl_Position=uVP*vec4(w,1.0); }`;
 const CUT = `
 uniform vec4 uClip; uniform int uClipOn; uniform vec4 uKey; uniform vec3 uKeyDir; uniform float uKeyLen; uniform int uKeyOn;
-uniform vec3 uKeyB; uniform int uKeyU, uInv; uniform vec3 uSaw; uniform vec4 uHole[4];
+uniform vec3 uKeyB; uniform int uKeyU, uInv; uniform vec3 uSaw; uniform vec4 uHole[4], uTilt[4]; // uTilt: slope of the skull at each burr hole, and the depth of its ledge
 bool cut(vec3 p){
   if(uClipOn==1 && dot(vec4(p,1.0),uClip)>0.0) return true;
   if(uKeyOn==1){ vec3 d=p-uKey.xyz; float t=dot(d,uKeyDir); vec3 q=d-t*uKeyDir; float y=dot(q,uKeyB), x=dot(q,cross(uKeyDir,uKeyB));
     float r=uKeyU==1&&y>0.0 ? max(abs(x),y) : length(q); bool on=t>-80.0&&t<uKeyLen;
+    if(uKeyU==2){ // the dura under intact bone: seen only through the burr holes and the saw cut
+      for(int i=0;i<4;i++) if(uHole[i].z>-80.0&&distance(vec2(x,y),uHole[i].xy)<uHole[i].w) return false;
+      float g=atan(y,x); g+=g<uSaw.z?6.2831853:0.0; return !(uSaw.x>0.0&&abs(r-uSaw.x)<1.0&&g<uSaw.y); }
     if((on&&r<uKey.w)!=(uInv==1)) return true;
-    if(uSaw.x>0.0&&on&&abs(r-uSaw.x)<0.7&&!(uKeyU==1&&y>uSaw.x-1.5)){ float g=atan(y,x); g+=g<uSaw.z?6.2831853:0.0; if(g<uSaw.y) return true; }
-    for(int i=0;i<4;i++) if(uHole[i].w>0.0&&t>-80.0&&t<uHole[i].z&&distance(vec2(x,y),uHole[i].xy)<uHole[i].w) return true; }
+    if(uSaw.x>0.0&&on&&abs(r-uSaw.x)<0.95&&!(uKeyU==1&&y>uSaw.x-1.5)){ float g=atan(y,x); g+=g<uSaw.z?6.2831853:0.0; if(g<uSaw.y) return true; }
+    for(int i=0;i<4;i++) if(uHole[i].w>0.0&&t>-80.0){ vec2 q2=vec2(x,y)-uHole[i].xy; float t2=t-dot(q2,uTilt[i].xy); if(t2<uHole[i].z&&length(q2)<uHole[i].w*(t2<uTilt[i].z?1.0:0.77)) return true; } }
   return false; }`;
 const FS = `#version 300 es
 precision highp float;
 in vec3 vP; in vec3 vN; in float vO; in vec3 vW;
-uniform vec3 uEye, uCol, uL1, uL2, uBack; uniform float uAlpha, uSel, uAOk, uSpec, uShin, uEmis, uRing, uMetal, uInk; uniform vec4 uSpot; uniform vec3 uSpotD;
-${CUT}
+uniform vec3 uEye, uCol, uL1, uL2, uBack; uniform float uAlpha, uSel, uAOk, uSpec, uShin, uEmis, uRing, uMetal, uInk; uniform vec4 uSpot; uniform vec3 uSpotD, uFib; uniform int uTis;
+${CUT}${TISSUE}
+float h3(vec3 p){ p=fract(p*0.3183099+0.1); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+float ns(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f);
+  return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); }
+float vein(vec3 p, float w){ float a=ns(p)*0.7+ns(p*2.3+7.0)*0.3; return 1.0-smoothstep(0.0,w,abs(a-0.5)); }
 out vec4 o;
 void main(){
   if(cut(vP)) discard;
   vec3 N=normalize(vN); vec3 V=normalize(uEye-vW); bool back=!gl_FrontFacing; if(back) N=-N;
+  if(uRA.y>0.3&&uTis!=7&&distance(vP+tissue(vP),vW)>1.4) discard; // tissue parts here instead of stretching across
+  vec3 K=uCol, Kb=uBack; float wet=1.0;
+  if(uTis>0){ // surface detail while operating: 1 scalp, 2 muscle, 3 bone, 4 dura, 5 brain, 7 cut brain, 8 cotton
+    float a=ns(vP*0.32), b=ns(vP*1.3), h=0.0, hb=0.0;
+    if(uTis==1){ h=ns(vP*4.2)*0.05; K*=0.95+0.08*a; float g=ns(vP*0.75)*0.6+ns(vP*2.0)*0.4; Kb=mix(uBack,vec3(0.90,0.66,0.40),smoothstep(0.52,0.76,g)*0.42); Kb=mix(Kb,vec3(0.52,0.07,0.07),0.75*vein(vP*0.16,0.035)); Kb*=0.86+0.24*b; hb=g*0.32; }
+    else if(uTis==2){ vec3 q=vP-dot(vP,uFib)*uFib*0.94; float f=ns(q*2.1)*0.6+ns(q*5.0)*0.4; K=uCol*(0.48+0.72*f); K=mix(K,vec3(0.86,0.74,0.64),0.35*smoothstep(0.66,0.84,ns(q*1.1))); Kb=uBack*(0.62+0.72*f); h=hb=f*0.8; wet=1.6; }
+    else if(uTis==3){ K*=vec3(1.04,0.955,0.86)*(0.90+0.13*a+0.06*b); K=mix(K,vec3(0.70,0.18,0.13),0.55*smoothstep(0.84,0.97,ns(vP*1.15+9.0)*0.8+ns(vP*0.16)*0.32)); K=mix(K,vec3(0.72,0.30,0.22),0.30*smoothstep(0.55,0.85,ns(vP*0.55))*smoothstep(0.45,0.8,b)); h=ns(vP*2.6)*0.08; Kb=mix(uBack,vec3(0.70,0.40,0.30),0.6*b); }
+    else if(uTis==4){ K*=0.88+0.18*a; K=mix(K,vec3(0.62,0.13,0.13),0.80*vein(vP*0.085,0.022)); K=mix(K,vec3(0.72,0.30,0.28),0.45*vein(vP*0.23+3.0,0.03)); Kb*=0.9+0.15*b; h=hb=ns(vP*1.1)*0.09; wet=1.5; if(uKeyU==2){ bool in4=false; vec3 d=vP-uKey.xyz; vec2 q=vec2(dot(d,cross(uKeyDir,uKeyB)),dot(d,uKeyB)); for(int i=0;i<4;i++) if(uHole[i].z>-80.0&&distance(q,uHole[i].xy)<uHole[i].w) in4=true; if(!in4){ K=vec3(0.36,0.04,0.04); wet=2.5; } } }
+    else if(uTis==5){ K=mix(uCol,vec3(0.96,0.62,0.54),0.55)*(0.88+0.18*a); K=mix(K,vec3(0.74,0.10,0.10),0.72*vein(vP*0.19,0.022)); K=mix(K,vec3(0.78,0.22,0.20),0.55*vein(vP*0.5+5.0,0.045)); K=mix(K,vec3(0.40,0.12,0.22),0.75*vein(vP*0.075+11.0,0.012)); h=b*0.12; wet=2.4; }
+    else if(uTis==7){ K=vO<0.25?mix(vec3(0.74,0.52,0.48),vec3(0.90,0.80,0.71),smoothstep(0.08,0.25,vO)):mix(vec3(0.90,0.80,0.71),vec3(0.80,0.58,0.55),smoothstep(0.5,1.0,vO)); K*=0.84+0.2*b; K=mix(K,vec3(0.55,0.08,0.08),0.7*smoothstep(0.80,0.86,ns(vP*1.7))); Kb=K; h=hb=b*0.12; wet=1.6; }
+    else if(uTis==9){ K=mix(K,vec3(0.44,0.05,0.04),0.35+0.45*b); wet=2.0; }
+    else if(uTis==8){ float w=0.5+0.5*sin(dot(vP,vec3(5.1,3.7,4.3))); K*=0.86+0.16*w; h=w*0.12; wet=0.2; }
+    h=back?hb:h; vec3 dx=dFdx(vW), dy=dFdy(vW), r1=cross(dy,N), r2=cross(N,dx); float dt=dot(dx,r1); vec3 g=sign(dt)*(dFdx(h)*r1+dFdy(h)*r2); vec3 M=abs(dt)*N-g; if(dot(M,M)>1e-12) N=normalize(M);
+    if(uTis==3) for(int i=0;i<4;i++) if(uHole[i].w>0.0&&uHole[i].z>-80.0&&uKeyOn==1){ vec3 d=vP-uKey.xyz; vec2 q=vec2(dot(d,cross(uKeyDir,uKeyB)),dot(d,uKeyB)); float e=(distance(q,uHole[i].xy)-uHole[i].w)*(0.6+0.8*a); if(e<4.5) K=mix(K,vec3(0.50,0.09,0.07),0.62*(1.0-smoothstep(0.0,4.5,e))); }
+    if(uTis==3&&uKeyOn==1&&uSaw.x>0.0){ vec3 d=vP-uKey.xyz; float y=dot(d,uKeyB), x=dot(d,cross(uKeyDir,uKeyB)), g2=atan(y,x); g2+=g2<uSaw.z?6.2831853:0.0; if(g2>=uSaw.y&&abs(length(vec2(x,y))-uSaw.x)<0.42+0.25*b) K=mix(K,vec3(0.32,0.12,0.50),0.8); else if(g2<uSaw.y) K=mix(K,vec3(0.58,0.16,0.12),0.55*(1.0-smoothstep(0.8,2.6,abs(length(vec2(x,y))-uSaw.x)*(0.7+0.6*b)))); } }
   float occ=vO; float ao=mix(1.0, clamp(1.38-occ*1.15,0.30,1.0), uAOk);
   float d1=max(dot(N,uL1),0.0), d2=max(dot(N,uL2),0.0);
   float hemi=0.5+0.5*N.z;
   vec3 amb=mix(vec3(0.17,0.16,0.18),vec3(0.36,0.37,0.42),hemi);
-  vec3 H=normalize(uL1+V); float sp=pow(max(dot(N,H),0.0),uShin)*uSpec;
+  vec3 H=normalize(uL1+V); float sp=pow(max(dot(N,H),0.0),uShin)*uSpec*wet;
   float fr=pow(1.0-max(dot(N,V),0.0),3.0);
-  vec3 c=uCol*(amb*ao + vec3(1.0,0.96,0.92)*d1*(0.30+0.70*ao)*0.95 + vec3(0.55,0.65,0.85)*d2*0.30) + vec3(sp)*ao + fr*0.10*uCol;
-  if(back) c=uBack.x>0.0 ? uBack*(amb*0.9+vec3(1.0,0.96,0.92)*d1*0.8+vec3(0.55,0.65,0.85)*d2*0.25) : uKeyOn==1 ? uCol*vec3(0.70,0.57,0.47)*(0.75+0.25*d1) : uCol*vec3(0.42,0.36,0.36);
+  vec3 c=K*(amb*ao + vec3(1.0,0.96,0.92)*d1*(0.30+0.70*ao)*0.95 + vec3(0.55,0.65,0.85)*d2*0.30) + vec3(sp)*ao + fr*0.10*uCol;
+  if(back) c=uBack.x>0.0 ? Kb*(amb*0.9+vec3(1.0,0.96,0.92)*d1*0.8+vec3(0.55,0.65,0.85)*d2*0.25)+vec3(sp)*0.8*float(uTis>0) : uKeyOn==1 ? uCol*vec3(0.70,0.57,0.47)*(0.75+0.25*d1) : uCol*vec3(0.42,0.36,0.36);
   c=mix(c, vec3(1.0,0.82,0.28), uSel*0.42) + uSel*fr*vec3(1.0,0.75,0.2)*0.6 + uCol*uEmis;
   if(uClipOn==1){ float dd=max(0.0,-dot(vec4(vP,1.0),uClip)); c*=mix(1.0,0.30,smoothstep(4.0,105.0,dd)); }
   if(uMetal>0.0){ // polished metal: a few soft lamps and a dark room mirrored in it
     vec3 R=reflect(-V,N); float up=0.5+0.5*dot(R,uL1), l1=smoothstep(0.80,0.95,dot(R,uL1)), l2=smoothstep(0.72,0.92,dot(R,uL2)), band=smoothstep(0.30,0.36,up)*(1.0-smoothstep(0.44,0.62,up));
     vec3 m=uCol*(0.13+0.50*up*up+0.30*band+0.16*d1)+mix(uCol,vec3(1.0),0.45)*(1.05*l1+0.38*l2)+fr*vec3(0.30,0.34,0.40); c=mix(c,m,uMetal); }
   if(uSpot.w>0.0){ vec3 d=vW-uSpot.xyz; d-=dot(d,uSpotD)*uSpotD; float q=dot(d,d); c*=mix(1.0,0.32+0.66*exp(-q/10500.0),uSpot.w); } // the operating light
-  if(uKeyOn==1&&uRing>0.0){ vec3 d=vP-uKey.xyz; float t=dot(d,uKeyDir); vec3 q=d-t*uKeyDir; float y=dot(q,uKeyB), r=uKeyU==1&&y>0.0?max(abs(dot(q,cross(uKeyDir,uKeyB))),y):length(q); if(uInk>0.0){ float x=dot(q,cross(uKeyDir,uKeyB)), g=atan(y,x), w=abs(r-uRing); g+=g<2.3561?6.2831853:0.0; if(t>-60.0&&t<45.0&&w<1.3&&g<uInk&&y<uRing-1.0) c=mix(c,mix(vec3(0.34,0.02,0.03),c*vec3(1.0,0.62,0.58),smoothstep(0.3,1.3,w)),0.95); }
+  if(uKeyOn==1&&uRing>0.0){ vec3 d=vP-uKey.xyz; float t=dot(d,uKeyDir); vec3 q=d-t*uKeyDir; float y=dot(q,uKeyB), r=uKeyU==1&&y>0.0?max(abs(dot(q,cross(uKeyDir,uKeyB))),y):length(q); if(uInk>0.0){ float x=dot(q,cross(uKeyDir,uKeyB)), g=atan(y,x), w=abs(r-uRing)/mix(0.35,1.5,smoothstep(0.02,0.5,uInk-atan(y,x)-(atan(y,x)<2.3561?6.2831853:0.0))); g+=g<2.3561?6.2831853:0.0; if(t>-60.0&&t<45.0&&w<1.35&&g<uInk&&y<uRing-1.0) c=mix(c,mix(vec3(0.34,0.02,0.03),c*vec3(1.0,0.62,0.58),smoothstep(0.3,1.3,w)),0.95); }
     else if(t>-60.0&&t<45.0&&abs(r-uRing)<0.75) c=mix(c,vec3(0.10,0.86,0.72),0.9); }
   float a=uAlpha; if(a<0.99) a=min(1.0,uAlpha*(0.55+0.75*fr));
   o=vec4(c,a);
@@ -1254,6 +1288,7 @@ function frame() {
   raf = 0;
   // if this device cannot keep up while a finger is moving, draw fewer pixels until it lifts
   if (G.touching && !G.slow) { const now = performance.now(), dt = now - (G.lastF || 0); G.lastF = now; if (dt < 400) { G.ema = (G.ema || 16) * 0.8 + dt * 0.2; if (++G.nF > 12 && G.ema > 45) G.slow = true; } }
+  const live = S.op != null && G.op && G.op.beats && !still(); if (live) { const t = performance.now() / 1000, c = (t * 1.15) % 1; G.beat = 0.75 * (Math.exp(-Math.pow((c - 0.18) / 0.10, 2)) + 0.45 * Math.exp(-Math.pow((c - 0.46) / 0.13, 2))) + 0.45 * Math.sin(t * 1.5); if (!opPlay && performance.now() - (G.lastAct || 0) < 45000 && !document.hidden) { clearTimeout(G.beatT); G.beatT = setTimeout(() => { G.need = true; schedule(); }, 33); } } else G.beat = 0;
   resize(); if (G.need) { G.need = false; draw(); compass(); } placePin(); placeLandmarks(); }
 function placeLandmarks() {
   const box = $('#lms'); const a = S.appr;
@@ -1434,7 +1469,15 @@ function draw() {
   if (S.op == null) drawCrossMarker();
   gl.bindVertexArray(null);
 }
+const VESSEL = new Set(['artery', 'vein']), STILL = new Set(['nerve', 'eye', 'ear', 'bone', 'muscle', 'skin', 'dura', 'brainstem']);
+function setTissue(u, tis = 0, move = 0, limit = 0) { // move: 0 still, 1 beats, 2 beats and gives way to the spatulas
+  gl.uniform1i(u.uTis, tis); if (!move || !G.op || !OPN) { gl.uniform4f(u.uRA, 0, 0, 0, 0); return; } const r = OPN.ret, O = OPN, a = O.a, D = move > 1 && r ? r.D * (G.op.ret || 0) : 0;
+  gl.uniform3fv(u.uRO, a.entry); gl.uniform3fv(u.uRD, a.din); gl.uniform3fv(u.uRE, r ? r.e : O.B); gl.uniform4f(u.uRA, r ? r.y0 : 0, D, r && r.both ? 1 : 0, O.R); gl.uniform4f(u.uRB, a.L, limit, G.beat || 0, 0);
+}
 function drawS(s, u, alpha) {
+  if (S.op != null && G.op && OPN) { const t = S.colour === 'atlas' ? 0 : s.sys === 'skin' ? 1 : s.layer === 1 ? 2 : s.sys === 'bone' ? 3 : s.layer > 2 && !VESSEL.has(s.sys) && !STILL.has(s.sys) && s.sys !== 'vent' ? 5 : 0, v = VESSEL.has(s.sys); if (t === 2) gl.uniform3fv(u.uFib, OPN.B);
+    setTissue(u, t, STILL.has(s.sys) || s === OPN.pic || /sinus/i.test(s.name) ? 0 : G.op.showDura && !G.op.duraOpen && !(G.op.ret > 0) ? 1 : 2, v ? OPN.duraT + 20 : 0);
+    const p = s.sys === 'skin' && G.op.press; gl.uniform4f(u.uPush, ...(p ? [...p.p, p.r] : [0, 0, 0, 0])); if (p) gl.uniform3fv(u.uPushV, p.v); } else { setTissue(u); gl.uniform4f(u.uPush, 0, 0, 0, 0); }
   const col = S.colour === 'atlas' ? s.atl : s.nat;
   gl.uniform3fv(u.uCol, col); gl.uniform1f(u.uAlpha, alpha);
   const hl = (S.sel === s ? 1 : 0) || (S.tab === 'quiz' && S.quiz.cur === s && S.quiz.mode === 'name' ? 1 : 0);
@@ -1467,11 +1510,11 @@ function buildTube(a, b, r) {
   return mkMesh(P, Nn, A, I);
 }
 function drawProp(u, T, col) { // the patient's covered body and the table
-  gl.useProgram(P.p); gl.uniform3fv(u.uCol, col); gl.uniform1f(u.uAlpha, 1); gl.uniform1f(u.uSel, 0); gl.uniform1f(u.uAOk, 0); gl.uniform1f(u.uSpec, 0.08); gl.uniform1f(u.uShin, 12); gl.uniform1f(u.uEmis, 0);
+  gl.useProgram(P.p); setTissue(u); gl.uniform4f(u.uPush, 0, 0, 0, 0); gl.uniform3fv(u.uCol, col); gl.uniform1f(u.uAlpha, 1); gl.uniform1f(u.uSel, 0); gl.uniform1f(u.uAOk, 0); gl.uniform1f(u.uSpec, 0.08); gl.uniform1f(u.uShin, 12); gl.uniform1f(u.uEmis, 0);
   gl.uniform1i(u.uClipOn, 0); gl.uniform1i(u.uKeyOn, 0); gl.bindVertexArray(T.vao); gl.drawElements(gl.TRIANGLES, T.n, T.type, 0);
 }
 function drawTube(u, T, col) {
-  gl.useProgram(P.p); gl.uniform3fv(u.uCol, col); gl.uniform1f(u.uAlpha, 1); gl.uniform1f(u.uSel, 0); gl.uniform1f(u.uAOk, 0); gl.uniform1f(u.uSpec, 0.5); gl.uniform1f(u.uShin, 40); gl.uniform1f(u.uEmis, 0.35);
+  gl.useProgram(P.p); setTissue(u); gl.uniform4f(u.uPush, 0, 0, 0, 0); gl.uniform3fv(u.uCol, col); gl.uniform1f(u.uAlpha, 1); gl.uniform1f(u.uSel, 0); gl.uniform1f(u.uAOk, 0); gl.uniform1f(u.uSpec, 0.5); gl.uniform1f(u.uShin, 40); gl.uniform1f(u.uEmis, 0.35);
   gl.uniform1i(u.uClipOn, 0); gl.uniform1i(u.uKeyOn, 0);
   gl.bindVertexArray(T.vao); gl.drawElements(gl.TRIANGLES, T.n, T.type, 0);
   // see-through pass
@@ -1581,7 +1624,7 @@ function placePin() {
 {
   const pts = new Map(); let drag = null, lastTap = 0, hoverT = 0;
   cv.addEventListener('contextmenu', e => e.preventDefault());
-  ['pointerdown', 'wheel'].forEach(t => cv.addEventListener(t, () => { G.opCam = false; }, { passive: true })); // taking hold of the view stops the guided camera
+  ['pointerdown', 'wheel'].forEach(t => cv.addEventListener(t, () => { G.opCam = false; G.lastAct = performance.now(); if (S.op != null) { G.need = true; schedule(); } }, { passive: true })); // taking hold of the view stops the guided camera
   cv.addEventListener('pointerdown', e => {
     cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
     drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, b: G.cam.b, u: G.cam.u, ref: G.cam.ref, t: G.cam.t.slice(), dist: G.cam.dist, roll: e.altKey, touch: e.pointerType !== 'mouse', pan: e.shiftKey || e.button === 2 || e.button === 1, moved: 0, pinch: null };
@@ -2089,12 +2132,12 @@ function openApproach(id) {
 // Opens the approach the way a dissection does: whatever fills the corridor is taken out whole, while the main vessels, nerves, inner ear and target stay.
 const MINOR = /branch|central|sulcus|parietal|prefrontal|frontobasal|temporal artery|occipital artery|perforating|geniculate|splenial|callosomarginal|medial choroidal|spinal/i, minor = s => s.sys === 'artery' && MINOR.test(s.name);
 const ORBITAL = /supra-?orbital|trochlear nerve$|nasociliary|ciliary|lacrimal nerve|frontal nerve|ethmoidal nerve/i, FRONTAL = new Set(['pterional', 'orbitozygomatic', 'transcavernous', 'subfrontal', 'antfrontal', 'transbasal', 'extfrontal', 'orbitofrontal']);
-function clearCorridor(a, r, stop = 5) {
+function clearCorridor(a, r, stop = 5, whole = false) {
   const pic = structAt(a.target); S.ghostPeel = false; S.ov.clear(); S.iso = null; S.depth = 2;
   for (const s of S.structs) {
     if (!s.mesh) continue;
     if (s.sys === 'dura' || minor(s) || (FRONTAL.has(a.id) && s.sys === 'nerve' && s.name !== 'Trochlear nerve' && ORBITAL.test(s.name))) { S.ov.set(s.key, 0); continue; }
-    if (s === pic || ['artery', 'vein', 'nerve', 'ear', 'eye', 'bone', 'muscle', 'skin', 'brainstem'].includes(s.sys)) continue;
+    if (whole || s === pic || ['artery', 'vein', 'nerve', 'ear', 'eye', 'bone', 'muscle', 'skin', 'brainstem'].includes(s.sys)) continue;
     const p = s.mesh.pos; let hit = 0;
     for (let i = 0; i < p.length && hit < 4; i += 9) { const w = sub([p[i], p[i + 1], p[i + 2]], a.entry), t = dot(w, a.din); if (t > 0 && t < a.L - stop && len(sub(w, mul(a.din, t))) < r * 0.8) hit++; }
     if (hit > 3) S.ov.set(s.key, 0);
@@ -2205,11 +2248,11 @@ const TO_SINUS = new Set(['transcallosal', 'postcallosal', 'antfrontal', 'postco
 const ease = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 let OPN = null; // geometry of the current approach's opening
 function opening(a) {
-  if (OPN && OPN.id === a.id) return OPN;
+  if (OPN && OPN.id === a.id && OPN.whole === !!G.built) return OPN; // rebuilt once every surface has loaded
   const n = a.d, e = a.entry, flat = v => { const q = sub(v, mul(n, dot(v, n))); return len(q) < 0.3 ? null : norm(q); }, side = Math.sign(e[0]) || 1;
   const B = (Math.abs(n[2]) > 0.8 ? flat([side, 0, 0]) : flat([0, e[1] > 0 && Math.abs(n[1]) < 0.8 ? 0.6 : 0, -1])) || flat([1, 0, 0]), BD = (TO_SINUS.has(a.id) ? flat([-side, 0, 0]) : DURA_UP.has(a.id) ? flat([0, 0, 1]) : null) || B;
   const type = a.kind === 'burr' ? 'burr' : a.kind === 'crani' ? 'flap' : NATURAL.has(a.id) ? 'natural' : 'drill', R = type === 'burr' ? 7 : type === 'natural' ? Math.max(10, a.r * 1.4) : openR(a);
-  const X = cross(a.din, B), at = (x, y, t) => add(e, add(add(mul(X, x), mul(B, y)), mul(a.din, t))), Rs = type === 'burr' ? 14 : R + 9, Rm = type === 'burr' ? 11 : R + 5;
+  const X = cross(a.din, B), at = (x, y, t) => add(e, add(add(mul(X, x), mul(B, y)), mul(a.din, t))), Rs = type === 'burr' ? 15 : R + (type === 'flap' ? 11.5 : 9), Rm = type === 'burr' ? 12 : R + 6;
   const near = s => { const p = s.mesh.pos; for (let i = 0; i < p.length; i += 9) { const w = [p[i] - e[0], p[i + 1] - e[1], p[i + 2] - e[2]], t = dot(w, a.din); if (t > -60 && t < 60 && len(sub(w, mul(a.din, t))) < Rs * 1.45) return true; } return false; };
   const outer = S.structs.filter(s => s.mesh && s.layer <= 2 && near(s)), skin = outer.filter(s => s.sys === 'skin'), muscle = outer.filter(s => s.layer === 1), bone = outer.filter(s => s.sys === 'bone');
   const first = (list, x, y) => { const o = at(x, y, -80); let b = null; for (const s of list) { const h = hitMesh(s, { o, d: a.din }); if (h) { const t = dot(sub(h, e), a.din); if (t < 60 && (b == null || t < b)) b = t; } } return b; };
@@ -2230,17 +2273,20 @@ function opening(a) {
     dura = mkMesh(P3, N3, new Uint8Array(P3.length / 3), I);
   }
   const dt = (r, g) => F.length ? F[Math.min(NR, Math.round(r / Rd * NR))][((Math.round(g / 2 / Math.PI * NA) % NA) + NA) % NA] : 20;
-  const bone0 = first(bone, 0, 0), boneT = bone0 == null ? Math.max(4, dt(0, 0) - 7) : bone0, holes = type === 'flap' ? [0.785, 2.356, 3.927, 5.498].map(g => { const x = R * Math.cos(g), y = R * Math.sin(g), i = dt(R, g), o = first(bone, x, y); return { x, y, o: o == null || o > i ? i - 6 : o, i: Math.max(i, (o || 0) + 3) }; }) : [];
+  const bone0 = first(bone, 0, 0), boneT = bone0 == null ? Math.max(4, dt(0, 0) - 7) : bone0, holes = type === 'flap' ? [0.785, 2.356, 3.927, 5.498].map(g => { const x = R * Math.cos(g), y = R * Math.sin(g), i = dt(R, g), o = first(bone, x, y); const q = { x, y, o: o == null || o > i ? i - 6 : o, i: Math.max(i, (o || 0) + 3) }; q.s = q.o + 0.6 * (q.i - q.o); return q; }) : [], hr = type === 'burr' ? R : clamp(R * 0.36, 4.8, 7);
   const deep = F.length ? Math.max(...F.slice(0, NR).flat()) + 2 : boneT + 12, sh = first(skin, 0, Rs), mh = first(muscle, 0, Rm), rim = Math.max(boneT, ...holes.map(h => h.o));
-  const dbs = /stn|gpi|vim/.test(a.id), st = type === 'flap' ? [['skin', 'Skin flap and clips', 3.6], ...(muscle.length ? [['muscle', 'Muscle flap', 1.5]] : []), ['holes', 'Burr holes', 4], ['saw', 'Cutting the bone flap', 3.4], ['lift', 'Lifting the bone flap', 2.4], ['dura', 'Opening the dura', 1.8], ['brain', 'Brain exposed', 0.8], ['way', 'Retractors in, to the target', 1.8], ['sew', 'Sewing the dura', 3], ['back', 'Bone flap goes back', 1.8], ['plate', 'Plates and screws', 6.5], ...(muscle.length ? [['mback', 'Muscle back', 1.2]] : []), ['sback', 'Stapling the scalp', 3.4]]
-    : type === 'burr' ? [['skin', 'Skin incision', 2.4], ['hole', 'Drilling the burr hole', 2.6], ['dura', 'Opening the dura', 1], ['pass', dbs ? 'Passing the electrode' : 'Passing the catheter', 2.6], ['sback', 'Stapling the scalp', 2]]
+  const dbs = /stn|gpi|vim/.test(a.id), st = type === 'flap' ? [['skin', 'Skin flap and clips', 5], ...(muscle.length ? [['muscle', 'Muscle flap', 2]] : []), ['holes', 'Burr holes', 8], ['saw', 'Craniotome joins the holes', 6], ['lift', 'Lifting the bone flap', 3], ['dura', 'Opening the dura', 3.6], ['brain', 'Brain exposed', 1.6], ['way', 'Retracting the brain', 4], ['sew', 'Sewing the dura', 3], ['back', 'Bone flap goes back', 1.8], ['plate', 'Plates and screws', 6.5], ...(muscle.length ? [['mback', 'Muscle back', 1.2]] : []), ['sback', 'Stapling the scalp', 3.4]]
+    : type === 'burr' ? [['skin', 'Skin incision', 2.4], ['hole', 'Drilling the burr hole', 3.4], ['dura', 'Opening the dura', 1.2], ['pass', dbs ? 'Passing the electrode' : 'Passing the catheter', 2.6], ['sback', 'Stapling the scalp', 2]]
     : type === 'drill' ? [['skin', 'Skin flap and clips', 3.6], ...(muscle.length ? [['muscle', 'Muscle flap', 1.5]] : []), ['drill', 'Drilling the bone', 4.5], ['way', 'Down to the target', 1], ...(muscle.length ? [['mback', 'Muscle back', 1.2]] : []), ['sback', 'Stapling the scalp', 3.4]]
     : [['enter', a.id === 'transcervical' ? 'Incision and retraction' : 'Opening the way in', 2], ['drill', 'Through the bone', 3], ['way', 'Down to the target', 0.8]];
   let s0 = 0; const stages = st.map(([k, name, d]) => { const o = { k, name, a: s0, b: s0 + d }; s0 += d; return o; }), stop = stages.find(x => x.k === 'brain');
   const hb = first(bone, dot(BD, X) * (R + 2), dot(BD, B) * (R + 2)), hd = dt(R - 2, Math.atan2(dot(BD, B), dot(BD, X))); // the dural flap has to roll clear of the bone edge
   if (OPN) { if (OPN.dura) dropMesh(OPN.dura); dropGear(OPN); }
   const end = k => { const x = stages.find(q => q.k === k); return x ? [x.b] : []; }, stops = [...end('brain'), ...end(type === 'burr' ? 'pass' : 'way'), s0].filter((x, i, l) => !i || x > l[i - 1] + 0.01);
-  OPN = { id: a.id, stops, dt, a, type, R, Rs, Rm, B, BD, X, at, skin, muscle, bone, dura, duraT: dt(0, 0), duraTop: F.length ? Math.min(...F.flat()) : 0, hingeD: hd, hingeR: clamp((hd - (hb == null ? hd - 6 : hb) + 2) / 1.85, 3.5, 9), boneT, holes, deep, rim, thick: rim - (mh == null ? rim : mh), hingeS: sh == null ? 0 : sh, hingeM: mh == null ? (sh || 0) + 5 : mh, stages, total: s0, stopAt: stops[0] };
+  // Paired spatulas part the Sylvian fissure or a cortical incision; a single one lifts the brain off the skull base, falx or tentorium (Rhoton p. 47)
+  const up = [0, 0, 1], PULL = { subfrontal: up, orbitofrontal: up, antfrontal: up, transbasal: up, extfrontal: up, subtemporal: up, subtempchoroidal: up, middlefossa: up, antpetrosal: up, anttemporal: [0, -1, 0.3], transcallosal: [side, 0, 0], postcallosal: [side, 0, 0], occtent: [side, 0, 0.5], sci: [0, 0, -1], retrosigmoid: [-side, -0.6, 0], suprameatal: [-side, -0.6, 0], presigmoid: [0, -1, 0.2], farlateral: [-side, 0, 0.6], transcondylar: [-side, 0, 0.6], supracondylar: [-side, 0, 0.6], paracondylar: [-side, 0, 0.6] }[a.id];
+  let ret = null; if (type === 'flap') { const mid = /callosal|occtent/.test(a.id), v = PULL && flat(PULL); ret = v ? { e: v, both: false, y0: mid ? -2.5 : -Math.min(0.55 * R, 13), D: Math.min((mid ? 0.72 : 0.95) * R, 24) } : { e: flat(a.id === 'suboccipital' ? [1, 0, 0] : a.id === 'antcortical' || a.id === 'postcortical' ? [1, 0, 0] : up) || B, both: true, y0: 0, D: Math.min(1.05 * R, 24) }; ret.x = cross(a.din, ret.e); }
+  OPN = { id: a.id, whole: !!G.built, stops, dt, ret, hr, pic: structAt(a.target), a, type, R, Rs, Rm, B, BD, X, at, skin, muscle, bone, dura, duraT: dt(0, 0), duraTop: F.length ? Math.min(...F.flat()) : 0, hingeD: hd, hingeR: clamp((hd - (hb == null ? hd - 6 : hb) + 2) / 1.85, 3.5, 9), boneT, holes, deep, rim, thick: rim - (mh == null ? rim : mh), hingeS: sh == null ? 0 : sh, hingeM: mh == null ? (sh || 0) + 5 : mh, stages, total: s0, stopAt: stops[0] };
   if (type === 'flap') { // the plating step lasts as long as its screws; with hardly any skull round the opening the bone is left out
     const k = gear(OPN).screws.length, L = OPN.stages.filter(x => k > 4 || (x.k !== 'back' && x.k !== 'plate')); let t = 0; L.forEach(x => { const d = x.k === 'plate' ? Math.max(2, k * 0.34) : x.b - x.a; x.a = t; x.b = t += d; }); OPN.stages = L; OPN.total = t; OPN.stops = [...['brain', 'way'].map(q => L.find(x => x.k === q).b), t]; OPN.stopAt = OPN.stops[0];
   }
@@ -2249,29 +2295,39 @@ function opening(a) {
 function layerBtns() { if (S.pose) $$('#poseLayers button').forEach(b => b.classList.toggle('on', S.op == null && !(G.key && G.key.olen) && S.depth === +b.dataset.l)); }
 function opState(O, p) { // everything the drawing needs, for a moment p on the opening's own clock
   const st = k => O.stages.find(x => x.k === k), f = k => { const s = st(k); return s ? clamp((p - s.a) / (s.b - s.a), 0, 1) : 0; }, a = O.a, way = st('way'), o = { clear: f('way') > 0 && (!way || p <= way.b + 1e-6) }, g = gear(O), SC = 0.45;
-  const flap = (R, len, x, cutPart) => ({ R: x > cutPart ? R : 0, len, U: 1, ring: x > 0 && cutPart > 0.4 ? R : 0, ink: x > 0 ? shoeAng(R, x / cutPart) : 0, th: ease((x - cutPart) / (1 - cutPart)) * 2.75 });
+  const flap = (R, len, x, cutPart) => ({ R: x > cutPart ? R : 0, len, U: 1, ring: x > 0 && cutPart > 0.4 ? R : 0, ink: x > 0 ? shoeAng(R, x / cutPart) : 0, peel: clamp((x - cutPart) / (1 - cutPart), 0, 1) });
   if (O.type === 'natural') {
     const r = O.R * ease(f('enter')), L0 = a.L * 0.3, l = L0 + (a.L - 1 - L0) * f('drill'); o.skin = o.muscle = o.bone = { R: r, len: l, U: 0 }; if (f('drill') > 0 && f('drill') < 1) o.tool = { k: 'burr', p: O.at(0, 0, l), s: 0.6, tilt: 0.12 };
     return o;
   }
   const s = f('skin'), sb = f('sback'), x = sb > 0 ? Math.max(SC, 1 - sb * 1.35) : s, mb = f('mback'); o.skin = flap(O.Rs, 45, x, SC); o.clips = sb > 0 ? 0 : clamp((s - 0.55) / 0.42, 0, 1); o.staple = clamp((sb - 0.45) / 0.5, 0, 1);
-  if (s > 0 && s < SC) { const u = s / SC, [q, w] = shoe(O.Rs, u), [q1, w1] = shoe(O.Rs, Math.min(1, u + 0.01)), [q0, w0] = shoe(O.Rs, Math.max(0, u - 0.01)), t = g.hs(q, w); if (t != null) o.tool = { k: 'knife', p: O.at(q, w, t + 1.5), x: cross(dir2(O, q1 - q0, w1 - w0), a.d), tilt: 0.6 }; }
-  if (o.staple > 0 && o.staple < 1) { const z = o.staple * g.staple.length, c = g.staple[Math.floor(z)]; if (c) { const d = sub(c.o, a.entry), y = dot(d, O.B), q = dot(d, O.X); o.tool = { k: 'stapler', p: add(c.o, mul(c.n, 1.2 + 5 * Math.abs(Math.cos((z % 1) * Math.PI)))), n: c.n, x: dir2(O, q, Math.min(0, y)), tilt: 0.25 }; } }
+  if (s > 0 && s < SC) { const u = s / SC, [q, w] = shoe(O.Rs, u), [q1, w1] = shoe(O.Rs, Math.min(1, u + 0.01)), [q0, w0] = shoe(O.Rs, Math.max(0, u - 0.01)), t = g.hs(q, w); if (t != null) o.tool = { k: 'knife', p: O.at(q, w, t + 1.5), x: cross(dir2(O, q1 - q0, w1 - w0), a.d), tilt: 0.6 }; if (t != null) o.press = { p: O.at(q, w, t), r: 9, v: mul(a.din, 1.6) }; }
+  if (o.staple > 0 && o.staple < 1) { const z = o.staple * g.staple.length, c = g.staple[Math.floor(z)]; if (c) { const d = sub(c.o, a.entry), y = dot(d, O.B), q = dot(d, O.X); o.press = { p: c.o, r: 8, v: mul(c.n, -1.8 * Math.pow(Math.sin((z % 1) * Math.PI), 2)) }; o.tool = { k: 'stapler', p: add(c.o, mul(c.n, 1.2 + 5 * Math.abs(Math.cos((z % 1) * Math.PI)))), n: c.n, x: dir2(O, q, Math.min(0, y)), tilt: 0.25 }; } }
   const m = O.type === 'burr' ? (s >= SC ? 1 : 0) : f('muscle') * (1 - mb); o.muscle = O.type === 'burr' ? { R: m ? O.Rm : 0, len: O.boneT + 4, U: 0 } : flap(O.Rm, O.rim + 8, m, 0.2);
   if (O.type === 'burr') {
-    const h = f('hole'), l = O.boneT - 1 + (O.duraT + 1 - O.boneT) * h; o.bone = { R: h > 0 ? O.R : 0, len: l, U: 0 }; if (h > 0 && h < 1) o.tool = { k: 'perf', p: O.at(0, 0, l), s: 1.2, dust: true };
+    const h = f('hole'), l = O.boneT - 1 + (O.duraT + 1 - O.boneT) * h; o.bone = { R: h > 0 ? O.R : 0, len: l, U: 0 }; if (h > 0 && h < 1) { o.tool = { k: 'perf', p: O.at(0, 0, l), dust: true, tilt: 0.12, s: O.hr / 7 }; o.floor = { x: 0, y: 0, t: l, f: h }; } if (h > 0) o.bone.holes = [[0, 0, l + (h >= 1 ? 8 : 0), O.R, O.holes[0]]], o.bone.R = 0; o.duraOpen = o.dura > 0; o.beats = h >= 1;
     o.dura = f('dura'); o.showDura = h > 0; o.pass = f('pass'); o.lift = 0; o.rimOn = h >= 1;
   } else if (O.type === 'drill') {
     const h = f('drill'), l = O.boneT - 1 + (a.L - O.boneT) * h, q = h * 40; o.bone = { R: h > 0 ? O.R : 0, len: l, U: 0 }; if (h > 0 && h < 1) o.tool = { k: 'burr', p: O.at(O.R * 0.6 * Math.cos(q), O.R * 0.6 * Math.sin(q), l), dust: h < 0.6, tilt: 0.55 };
   } else {
-    const h = f('holes') * 4, w = f('saw'), bk = f('back'), l = f('lift') * (1 - bk), sw = f('sew'), d = f('dura') * (1 - ease(sw * 2.6));
-    o.bone = { R: l > 0 ? O.R : 0, len: O.deep, U: 0, saw: w > 0 ? [O.R, 0.785 + w * 6.2832, 0.785] : null, holes: O.holes.map((q, i) => [q.x, q.y, h > i ? q.o - 1 + (q.i + 1 - q.o) * clamp((h - i) / 0.85, 0, 1) : -90, 5.5]) };
-    const k = Math.floor(h); if (h > 0 && h < 4 && h - k < 0.93) { const q = O.holes[k]; o.tool = { k: 'perf', p: O.at(q.x, q.y, q.o - 1 + (q.i + 1 - q.o) * Math.min(1, (h - k) / 0.85)), dust: true }; }
-    if (w > 0 && w < 1) { const q = 0.785 + w * 6.2832, i = O.holes.map(q => q.i), z = (q - 0.785) / 1.5708, j = Math.floor(z) % 4; o.tool = { k: 'saw', p: O.at(O.R * Math.cos(q), O.R * Math.sin(q), i[j] + (i[(j + 1) % 4] - i[j]) * (z % 1) - 9), x: dir2(O, Math.sin(q), -Math.cos(q)), tilt: 0.75, dust: true }; }
-    o.lift = l; o.past = l > 0; o.gone = sw > 0 || bk > 0 ? 1 - ease(bk * 2.2) : ease(f('dura') * 1.6); o.dura = d; o.showDura = h > 0; o.sewn = clamp((sw - 0.4) / 0.58, 0, 1); o.tacks = bk > 0 ? 0 : clamp((f('lift') - 0.55) / 0.42, 0, 1); o.dust = l > 0.25 || f('lift') >= 1 ? 0 : h; o.h = h; o.way = o.clear ? f('way') : 0; o.plate = f('plate');
+    const h = f('holes') * 4, w = f('saw'), bk = f('back'), l = f('lift') * (1 - bk), sw = f('sew'), cutD = clamp(f('dura') / 0.42, 0, 1), d = clamp((f('dura') - 0.42) / 0.58, 0, 1) * (1 - ease((sw - 0.18) * 2.8)), HZ = z => clamp((z - 0.16) / 0.54, 0, 1);
+    o.bone = { R: l > 0 ? O.R : 0, len: O.deep, U: 0, saw: w > 0 ? [O.R, 0.785 + w * 6.2832, 0.785] : p >= st('holes').a - 0.6 ? [O.R, 0.785, 0.785] : null, holes: O.holes.map((q, i) => [q.x, q.y, h > i + 0.16 ? q.o - 1 + (q.i + 1 - q.o) * HZ(h - i) + (h - i > 0.7 ? 8 : 0) : -90, O.hr, q]) };
+    const k = Math.min(3, Math.floor(h)), hz = h - k; if (h > 0 && h < 4) { // down, drill, up and across to the next one
+      const q = O.holes[k], nx = O.holes[Math.min(3, k + 1)], mv = ease((hz - 0.86) / 0.14), up = 24 * (1 - ease(hz / 0.16)) + 24 * ease((hz - 0.72) / 0.15), t = q.o - 1 + (q.i + 1.2 - q.o) * HZ(hz), P = [q.x + (nx.x - q.x) * mv, q.y + (nx.y - q.y) * mv];
+      o.tool = { k: 'perf', p: O.at(P[0], P[1], t + (nx.o - q.o) * mv - up), dust: hz > 0.16 && hz < 0.7, tilt: 0.12, n: g.hb.n(P[0], P[1]) }; if (hz > 0.16 && hz < 0.72) o.floor = { x: q.x, y: q.y, t, f: HZ(hz) }; o.look = O.at(q.x, q.y, q.o); }
+    if (w > 0 && w < 1) { // foot plate under the bone, bit upright, leaning back a little from the cut; it slows down as it leaves and reaches each hole
+      const z = o.sawZ = (n => { const e = Math.floor(n), r = n - e; return e + 0.55 * r + 0.45 * ease(r); })(Math.min(3.9999, w * 4)), q = 0.785 + z * 1.5708, j = Math.floor(z) % 4, i = O.holes.map(v => v.i), t = i[j] + (i[(j + 1) % 4] - i[j]) * (z % 1), T = dir2(O, -Math.sin(q), Math.cos(q)), p = O.at(O.R * Math.cos(q), O.R * Math.sin(q), t - 9.4), c = g.hb.n(O.R * Math.cos(q), O.R * Math.sin(q));
+      o.tool = { k: 'saw', p: add(p, mul(O.B, 0.12 * Math.sin(S.op * 60))), n: norm(add(add(a.d, mul(c, 0.5)), mul(T, -0.22))), x: T, tilt: 0.1, dust: true, at: O.at(O.R * Math.cos(q), O.R * Math.sin(q), t - 8) }; o.look = o.tool.at; o.bone.saw = [O.R, q, 0.785]; }
+    if (o.pry0 = f('lift') > 0 && f('lift') < 0.42) o.tool = { k: 'elev', p: O.at(-O.B[0] * 0, -(O.R - 1), O.boneT + 5 - 4 * Math.sin(f('lift') / 0.42 * Math.PI)), tilt: 0.9, x: O.X };
+    if (cutD > 0 && cutD < 1) { const Rd = O.R - 2, [x, y] = shoe(Rd, cutD), Xd = cross(a.din, O.BD), v = add(mul(Xd, x), mul(O.BD, y)), X = dot(v, O.X), Y = dot(v, O.B); o.tool = { k: 'sciss', p: O.at(X, Y, O.dt(Math.hypot(X, Y), Math.atan2(Y, X)) - 0.6), tilt: 0.9, snip: Math.abs(Math.sin(S.op * 11)) }; o.look = o.tool.p; }
+    if (o.tool && o.tool.k === 'perf') o.tool.s = O.hr / 7;
+    o.lift = l; o.past = l > 0; o.gone = sw > 0 || bk > 0 ? 1 - ease(bk * 2.2) : ease(f('dura') * 2.2); o.pry = bk > 0 ? 0 : f('lift'); o.cutD = cutD; o.duraOpen = cutD > 0 && sw < 0.55; o.beats = l > 0.3 || (sw > 0 && !bk) || f('dura') > 0 && !bk; o.sawn = w; o.dura = d; o.showDura = h > 0; o.sewn = clamp((sw - 0.4) / 0.58, 0, 1); o.tacks = bk > 0 ? 0 : clamp((f('lift') - 0.55) / 0.42, 0, 1); o.dust = l > 0.25 || f('lift') >= 1 ? 0 : h; o.h = h; o.way = sw > 0 ? Math.max(0, 1 - sw / 0.3) * (f('way') >= 1 ? 1 : 0) : f('way'); o.ret = ease((o.way - 0.3) / 0.62); o.plate = f('plate');
+    if (O.ret && sw === 0 && o.way > 0.24 && o.way < 1) { // suction in one hand, bipolar forceps in the other, working down as the gap opens
+      const T = O.ret, out = 60 * Math.pow(1 - ease((o.way - 0.24) / 0.12), 2) + 60 * ease((o.way - 0.88) / 0.12), c = T.y0 + (T.both ? 0 : T.D * o.ret * 0.45), t = O.duraT + 1 + (Math.min(a.L - 3, O.duraT + 46) - O.duraT) * o.ret - out, w1 = Math.sin(S.op * 5), at2 = (x, y) => add(O.at(0, 0, t), add(mul(T.x, x), mul(T.e, y)));
+      o.tool = { k: 'bip', p: at2(3.4 + w1 * 0.8, c), tilt: 0, s: 0.8, n: add(a.d, mul(T.x, 0.42)), x: T.e, snip: 0.5 + 0.5 * Math.sin(S.op * 7) }; o.tool2 = { k: 'suck', p: at2(-3.8 - 0.8 * Math.cos(S.op * 4), c - 0.6), tilt: 0, s: 0.75, n: add(a.d, mul(T.x, -0.42)), x: T.e }; }
     if (o.sewn > 0 && o.sewn < 1) { const z = o.sewn * g.sew.length, c = g.sew[Math.floor(z)]; if (c) o.tool = { k: 'needle', p: add(c, mul(a.d, 1 + 6 * Math.abs(Math.cos((z % 1) * Math.PI)))), tilt: 0.55 }; }
     if (o.plate > 0 && o.plate < 1 && g.screws.length) { const z = Math.min(o.plate / 0.97, 1) * g.screws.length, i = Math.min(g.screws.length - 1, Math.floor(z)), q = g.screws[i], t = z >= g.screws.length ? 1 : z % 1, up = 7 * (1 - ease((t - 0.2) / 0.7)); o.screw = { i, t, up }; if (z < g.screws.length) o.tool = { k: 'driver', p: pt(q, 0, 0, 0.9 + up), n: q.z, tilt: 0.4 }; }
-    if (o.clear) o.bone = { R: O.R, len: a.L - 1, U: 0 };
+    if (o.clear) o.bone = { ...o.bone, R: O.R, len: a.L - 1, U: 0, saw: null };
   }
   if (sb > 0 && x <= SC) { o.showDura = false; o.plate = o.sewn = o.dust = 0; } // under the closed scalp
   if (o.clear) { o.bone.len = a.L - 1; if (O.type === 'drill') o.muscle = { ...o.muscle, len: a.L - 1 }; }
@@ -2287,8 +2343,9 @@ function opKey(u, s) { // the part of one structure that has been cut away so fa
   gl.uniform4f(u.uKey, a.entry[0], a.entry[1], a.entry[2], c.R); gl.uniform3fv(u.uKeyDir, a.din); gl.uniform1f(u.uKeyLen, c.len); opEdge(u, O.B, c);
 }
 function opEdge(u, B, c) {
-  gl.uniform3fv(u.uKeyB, B); gl.uniform1i(u.uKeyU, c && c.U ? 1 : 0); const w = c && c.saw; gl.uniform3f(u.uSaw, w ? w[0] : 0, w ? w[1] : 0, w && w[2] || 0);
-  gl.uniform1f(u.uRing, c && c.ring || 0); gl.uniform1f(u.uInk, c && c.ink || 0); const h = (c && c.holes) || []; for (let i = 0; i < 4; i++) gl.uniform4fv(u['uHole[' + i + ']'], h[i] || [0, 0, -99, 0]);
+  gl.uniform3fv(u.uKeyB, B); gl.uniform1i(u.uKeyU, c && c.U ? +c.U : 0); const w = c && c.saw; gl.uniform3f(u.uSaw, w ? w[0] : 0, w ? w[1] : 0, w && w[2] || 0);
+  gl.uniform1f(u.uRing, c && c.ring || 0); gl.uniform1f(u.uInk, c && c.ink || 0); const h = (c && c.holes) || []; const H = new Float32Array(16), T = new Float32Array(16); for (let i = 0; i < 4; i++) { const q = h[i]; H.set(q ? q.slice(0, 4) : [0, 0, -99, 0], i * 4); T.set(q && q[4] ? [q[4].g[0], q[4].g[1], q[4].s, 0] : [0, 0, 999, 0], i * 4); }
+  gl.uniform4fv(u['uHole[0]'], H); gl.uniform4fv(u['uTilt[0]'], T);
 }
 // ---------------- instruments and hardware ----------------
 // Order of steps and choice of hardware follow Rhoton, pp. 9-19: pinion headholder bolted to the table, cutting burr, foot-plate cutter, tack-up sutures, silk for the dura, burr hole covers or plates with screws, staples for the scalp. Shapes are generic.
@@ -2335,6 +2392,8 @@ function gear(O) { // everything that depends on this approach; built the first 
   const wall = L => { L.forEach(q => keep(q[0])); return L; }, path = r => Array.from({ length: 97 }, (_, i) => shoe(r, i / 96)), circ = (r, x = 0, y = 0, n = 72) => Array.from({ length: n + 1 }, (_, i) => [x + r * Math.cos(i / n * 6.28318), y + r * Math.sin(i / n * 6.28318)]);
   const skinB = (x, y, t) => { const b = hb(x, y); return b == null ? t + 4.5 : clamp(b - 0.4, t + 2, t + 5); };
   g.skinOut = wall(strips(O, path(O.Rs + 0.15), SKINB, hs, skinB)); g.skinIn = wall(strips(O, path(O.Rs - 0.15), SKINB, hs, skinB));
+  // how far the flap can be laid back before it would sink into the face or neck beyond the hinge
+  let rise = 0.39; for (let d = 6; d < O.Rs * 0.5 + 12; d += 4) for (const x of [-0.7, -0.35, 0, 0.35, 0.7]) { const t = hs(x * O.Rs, O.Rs + d); if (t != null) rise = Math.max(rise, Math.asin(clamp((O.hingeS - t - 11) / d, 0, 0.55))); } g.lay = Math.PI - rise;
   // scalp clips on both edges
   g.clipOut = geo(); g.clipIn = geo(); const L = (2 + Math.PI) * O.Rs, nc = O.type === 'burr' ? 0 : Math.round(L / 9.5);
   for (let i = 0; i < nc; i++) for (const [k, G1, r] of [[1, g.clipOut, O.Rs], [-1, g.clipIn, O.Rs]]) { const [x, y, dx, dy] = shoe(r, (i + 0.5) / nc), c = put(hs, x + dx * k * 1.2, y + dy * k * 1.2); if (c) { const N = c.n, U = norm(sub(dir(dx * k, dy * k), mul(N, dot(dir(dx * k, dy * k), N)))), W = cross(N, U); sweep(G1, Array.from({ length: 10 }, (_, j) => { const h = 0.15 + j / 9 * 4.1; return add(c.o, add(mul(U, 1.4 + 3.1 * Math.cos(h)), mul(N, -1.2 + 2.7 * Math.sin(h)))); }), W, 6.4, 0.95); } mark(G1); }
@@ -2343,11 +2402,14 @@ function gear(O) { // everything that depends on this approach; built the first 
   const gs = geo(), ns = Math.max(3, Math.round(L / 7.5)); g.staple = []; for (let i = 0; i < ns; i++) { const [x, y, dx, dy] = shoe(O.Rs, (i + 0.5) / ns), c = put(hs, x, y); if (c) { const U = norm(sub(dir(dx, dy), mul(c.n, dot(dir(dx, dy), c.n)))), q = (u, h) => add(c.o, add(mul(U, u), mul(c.n, h))); wire(gs, [q(-3.1, -1.5), q(-3.1, 0.7), q(-2.5, 1.1), q(2.5, 1.1), q(3.1, 0.7), q(3.1, -1.5)], 0.42); g.staple.push(c); } else g.staple.push(null); mark(gs); } g.staples = keep(fin(gs));
   if (O.type === 'drill') return g;
   const inner = (x, y, t) => clamp(O.dt(Math.hypot(x, y), Math.atan2(y, x)), t + 2.5, t + 11);
-  if (O.type === 'burr') { g.boneOut = wall(strips(O, circ(O.R), BONEB, hb, inner)); return g; }
-  const hole = [], ok = O.holes.map(q => hb(q.x, q.y) != null && q.o > hb(q.x, q.y) - 0.1 && Math.abs(q.o - hb(q.x, q.y)) < 0.5);
-  g.boneOut = wall(strips(O, circ(O.R + 0.7), BONEB, hb, inner)); g.boneIn = wall(strips(O, circ(O.R - 0.7), BONEB, hb, inner)); O.holes.forEach((q, i) => { hole.push(ok[i] ? wall(strips(O, circ(5.45, q.x, q.y, 28), BONEB, hb, inner)) : []); }); g.holes = hole;
+
+  // stepped burr holes: a wide outer cut, a ledge, then a narrower hole through the inner table; and both sides of the craniotome's kerf
+  const hole = [], one = O.type === 'burr'; if (one) O.holes = [{ x: 0, y: 0, o: O.boneT, i: O.duraT, s: O.boneT + 0.6 * (O.duraT - O.boneT) }]; const ok = O.holes.map(q => hb(q.x, q.y) != null && q.o > hb(q.x, q.y) - 0.6 && Math.abs(q.o - hb(q.x, q.y)) < 1.2), slope = q => { const n = hb.n(q.x, q.y), c = Math.max(0.5, dot(n, a.d)); q.g = [dot(n, O.X) / c, dot(n, O.B) / c]; }, off = (q, x, y) => q.g[0] * (x - q.x) + q.g[1] * (y - q.y); O.holes.forEach(slope); const stepB = q => [wall(strips(O, circ(O.hr - 0.05, q.x, q.y, 36), BONEB.slice(0, 2).map(([p, r, c]) => [p / 0.7, Math.min(1, r / 0.7), c]), hb, (x, y, t) => Math.max(t + 0.4, q.s + off(q, x, y)))), wall(strips(O, circ(O.hr * 0.77 - 0.05, q.x, q.y, 36), [[0, 0.4, BONEB[1][2]], [0.4, 1, BONEB[2][2]]], (x, y) => q.s + off(q, x, y), (x, y) => q.i + 0.8 + off(q, x, y)))].flat();
+  g.boneOut = wall(strips(O, circ(O.R + 0.95), BONEB, hb, inner)); g.boneIn = wall(strips(O, circ(O.R - 0.95), BONEB, hb, inner)); O.holes.forEach((q, i) => { hole.push(ok[i] ? stepB(q) : []); }); g.holes = hole;
+  if (O.type === 'burr') return g;
   // bone dust left round the holes
-  const du = geo(); let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647; O.holes.forEach(q => { for (let i = 0; i < 46; i++) { const r = 5.6 + 5.5 * rnd() * rnd(), an = rnd() * 6.283, c = put(hb, q.x + r * Math.cos(an), q.y + r * Math.sin(an), 0.2); if (c) { const f = fr(c.o, [rnd() - 0.5, rnd() - 0.5, rnd() - 0.5]), z = 0.3 + 0.65 * rnd(); addPart(du, [pt(f, z, 0, 0), pt(f, -z, z * 0.8, 0), pt(f, -z, -z * 0.8, 0), pt(f, 0, 0, z * 1.2)], [0, 1, 2, 0, 3, 1, 1, 3, 2, 2, 3, 0]); } } mark(du); }); g.dust = keep(fin(du));
+  const du = geo(); let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647; O.holes.forEach(q => { for (let i = 0; i < 46; i++) { const r = O.hr + 0.4 + 5.5 * rnd() * rnd(), an = rnd() * 6.283, c = put(hb, q.x + r * Math.cos(an), q.y + r * Math.sin(an), 0.2); if (c) { const f = fr(c.o, [rnd() - 0.5, rnd() - 0.5, rnd() - 0.5]), z = 0.3 + 0.65 * rnd(); addPart(du, [pt(f, z, 0, 0), pt(f, -z, z * 0.8, 0), pt(f, -z, -z * 0.8, 0), pt(f, 0, 0, z * 1.2)], [0, 1, 2, 0, 3, 1, 1, 3, 2, 2, 3, 0]); } } mark(du); });
+  for (let k = 0; k < 28; k++) { for (let i = 0; i < 9; i++) { const an = 0.785 + (k + rnd()) / 28 * 6.2832, r = O.R + (rnd() < 0.5 ? -1 : 1) * (1.4 + 3.2 * rnd() * rnd()), c = put(hb, r * Math.cos(an), r * Math.sin(an), 0.15); if (c) { const f = fr(c.o, [rnd() - 0.5, rnd() - 0.5, rnd() - 0.5]), z = 0.22 + 0.42 * rnd(); addPart(du, [pt(f, z, 0, 0), pt(f, -z, z * 0.8, 0), pt(f, -z, -z * 0.8, 0), pt(f, 0, 0, z * 1.2)], [0, 1, 2, 0, 3, 1, 1, 3, 2, 2, 3, 0]); } } mark(du); } g.dust = keep(fin(du));
   // dura: tack-up sutures at the bone edge, then the closing stitches
   const tk = geo(), da = (x, y) => O.dt(Math.hypot(x, y), Math.atan2(y, x)); if (a.entry[2] > -40) for (let i = 0; i < 8; i++) { const an = (i + 0.5) / 8 * 6.283, x = Math.cos(an), y = Math.sin(an), c = put(hb, x * (O.R + 3.2), y * (O.R + 3.2), 0.35), e = put(hb, x * (O.R + 0.9), y * (O.R + 0.9), 0.4), D = da(x * O.R, y * O.R); if (c && e && D - hb(x * (O.R + 0.9), y * (O.R + 0.9)) < 14) { wire(tk, [sub(c.o, mul(c.n, 1.2)), c.o, e.o, O.at(x * (O.R + 0.2), y * (O.R + 0.2), D - 1.5), O.at(x * (O.R - 1.6), y * (O.R - 1.6), D - 0.4)], 0.32); lathe(tk, fr(sub(c.o, mul(c.n, 0.3)), c.n), [[0.01, 0], [0.9, 0.2], [0.9, 0.7], [0.01, 1]], 8); } mark(tk); } g.tacks = keep(fin(tk));
   const st = geo(), Rd = O.R - 2, Ld = (2 + Math.PI) * Rd, nd = Math.round(Ld / 5), Xd = cross(a.din, O.BD), loc = (x, y) => { const w = add(mul(Xd, x), mul(O.BD, y)); return [dot(w, O.X), dot(w, O.B)]; }; g.sew = [];
@@ -2356,12 +2418,12 @@ function gear(O) { // everything that depends on this approach; built the first 
   const ti = geo(), sc = geo(), sl = geo(); g.screws = []; g.plateOf = [];
   const screw = (o, n) => { const f = fr(o, n); g.screws.push(f); }, eye = (o, n) => lathe(ti, fr(o, n), [[1.1, -0.05], [1.1, -0.05], [2.35, -0.05], [2.35, -0.05], [2.35, 0.55], [2.2, 0.7], [1.2, 0.7], [1.2, 0.7], [1.1, -0.05]], 20);
   const stage = () => { mark(ti); g.plateOf.push(g.screws.length); };
-  O.holes.forEach((q, i) => { if (!ok[i]) return; const base = Math.atan2(q.y, q.x), P = [0.785, 2.356, 3.927, 5.498].map(k => put(hb, q.x + 8.6 * Math.cos(base + k), q.y + 8.6 * Math.sin(base + k), 0.25)); if (P.some(c => !c)) return;
+  O.holes.forEach((q, i) => { if (!ok[i]) return; const base = Math.atan2(q.y, q.x), P = [0.785, 2.356, 3.927, 5.498].map(k => put(hb, q.x + (O.hr + 3) * Math.cos(base + k), q.y + (O.hr + 3) * Math.sin(base + k), 0.25)); if (P.some(c => !c)) return;
     const c = mean(P.map(v => v.o)), n = norm(P.reduce((s, v) => add(s, v.n), [0, 0, 0])), hi = Math.max(...P.map(v => dot(sub(v.o, c), n))); if (hi > 3) return; const f = fr(add(c, mul(n, 0.5)), n, sub(P[0].o, c)), ringP = r => Array.from({ length: 30 }, (_, k) => pt(f, r * Math.cos(k / 30 * 6.28318), r * Math.sin(k / 30 * 6.28318), 0.35));
-    sweep(ti, ringP(5.9), n, 0.7, 1.5, true); sweep(ti, ringP(2.4), n, 0.75, 1.2, true); for (let k = 0; k < 6; k++) { const g2 = k * Math.PI / 3, u = r => pt(f, r * Math.cos(g2), r * Math.sin(g2), 0.35); sweep(ti, [u(2.6), u(5.6)], n, 0.6, 1.1); }
-    P.forEach(v => { const o = add(v.o, mul(n, 0)), w = norm(sub(sub(o, f.o), mul(n, dot(sub(o, f.o), n)))); sweep(ti, [add(f.o, add(mul(w, 6.3), mul(n, 0.35))), add(add(f.o, mul(w, 7)), mul(n, 0.35)), add(o, mul(v.n, 0.35))], n, 0.6, 1.7); eye(o, v.n); screw(add(o, mul(v.n, 0.55)), v.n); }); stage(); });
+    sweep(ti, ringP(O.hr + 0.4), n, 0.7, 1.5, true); sweep(ti, ringP(2.4), n, 0.75, 1.2, true); for (let k = 0; k < 6; k++) { const g2 = k * Math.PI / 3, u = r => pt(f, r * Math.cos(g2), r * Math.sin(g2), 0.35); sweep(ti, [u(2.6), u(O.hr + 0.2)], n, 0.6, 1.1); }
+    P.forEach(v => { const o = add(v.o, mul(n, 0)), w = norm(sub(sub(o, f.o), mul(n, dot(sub(o, f.o), n)))); sweep(ti, [add(f.o, add(mul(w, O.hr + 0.8), mul(n, 0.35))), add(add(f.o, mul(w, O.hr + 1.5)), mul(n, 0.35)), add(o, mul(v.n, 0.35))], n, 0.6, 1.7); eye(o, v.n); screw(add(o, mul(v.n, 0.55)), v.n); }); stage(); });
   [0, 1.5708, 3.1416, 4.7124].forEach(k => { const w = [Math.cos(k), Math.sin(k)], P = [-4.6, 4.6].map(d => put(hb, w[0] * (O.R + d), w[1] * (O.R + d), 0.25)); if (P.some(c => !c) || Math.abs(dot(sub(P[0].o, P[1].o), a.d)) > 5) return; const mid = put(hb, w[0] * O.R, w[1] * O.R, 0.6), n = norm(add(P[0].n, P[1].n)); if (mid) { sweep(ti, [add(P[0].o, mul(P[0].n, 0.35)), add(mid.o, mul(n, 0)), add(P[1].o, mul(P[1].n, 0.35))], n, 0.6, 1.9); P.forEach(v => { eye(v.o, v.n); screw(add(v.o, mul(v.n, 0.55)), v.n); }); stage(); } });
-  g.screws.forEach(f => { lathe(sc, f, SCREW, 18); mark(sc); crossSlot(sl, f); mark(sl); }); g.plates = keep(fin(ti)); g.screwM = keep(fin(sc)); g.slotM = keep(fin(sl)); clampGear(O, g, keep); return g;
+  g.screws.forEach(f => { lathe(sc, f, SCREW, 18); mark(sc); crossSlot(sl, f); mark(sl); }); g.plates = keep(fin(ti)); g.screwM = keep(fin(sc)); g.slotM = keep(fin(sl)); clampGear(O, g, keep); if (O.ret) wallGear(O, g, keep); return g;
 }
 const SCREW = [[0.01, -4.6], [0.5, -3.6], [0.85, -3.4], [0.55, -3], [0.85, -2.7], [0.55, -2.3], [0.85, -2], [0.55, -1.6], [0.85, -1.3], [0.6, -0.9], [0.7, 0], [0.7, 0], [1.75, 0.05], [1.75, 0.05], [1.7, 0.45], [1.3, 0.85], [0.7, 1], [0.01, 1.02]];
 const crossSlot = (g, f) => [[1, 0], [0, 1]].forEach(([x, y]) => sweep(g, [pt(f, -x * 1.05, -y * 1.05, 0.98), pt(f, x * 1.05, y * 1.05, 0.98)], f.z, 0.22, 0.42));
@@ -2382,12 +2444,27 @@ function clampGear(O, g, keep) {
   lathe(acc, fr(add(c, add(mul(u, -a2 + 2), mul(v, 0))), mul(u, -1)), [[0.01, -14], [7, -14], [7, -14], [7, 8], [7, 8], [0.01, 9]], 24);
   const J = add(c, add(mul(u, m), mul(w, ext))); lathe(bar, fr(J, w), [[0.01, -8], [15, -8], [15, -8], [15, 5], [15, 5], [0.01, 5]], 32); lathe(pins, fr(J, w), [[0.01, 5], [17, 5], [17, 5, 1], [17, 10, 1], [17, 10], [0.01, 10]], 72, 24);
   g.clamp = { J, w, c, u, ends: [add(c, mul(u, a1)), add(c, mul(u, -a2))] }; g.cPins = keep(fin(pins)); g.cBar = keep(fin(bar)); g.cAcc = keep(fin(acc));
-  // two brain retractor blades on beaded arms from the clamp (p. 44)
-  const bl = geo(), sn = geo(), fl = q => { const f = [dot(q, O.X), dot(q, O.B)], l = Math.hypot(...f) || 1; return [f[0] / l, f[1] / l]; }, d1 = fl(sub(g.clamp.ends[0], e)); let d2 = fl(sub(g.clamp.ends[1], e)); if (d1[0] * d2[0] + d1[1] * d2[1] > -0.3) d2 = [-d1[0], -d1[1]];
-  [d1, d2].forEach((d, i) => { const r = O.R * 0.86, top = O.boneT - 16, P = [[r + 13, top - 5], [r + 6, top - 3], [r + 1, top + 4], [r, top + 14], [r - 1, O.a.L * 0.42], [r - 3, O.a.L * 0.6]].map(([q, t]) => O.at(d[0] * q, d[1] * q, t)); sweep(bl, P, dir2(O, -d[1], d[0]), O.R > 20 ? 11 : 7, 0.8);
-    const E = g.clamp.ends[i], s = P[0], K = bez(s, add(s, add(mul(O.a.d, 34), dir2(O, d[0] * 34, d[1] * 34))), add(E, add(mul(w, -52), mul(O.a.d, 26))), add(E, mul(w, -12)), 34); K.forEach((q, j) => { const z = sub(K[Math.min(34, j + 1)], K[Math.max(0, j - 1)]), h = len(sub(K[Math.min(34, j + 1)], K[Math.max(0, j - 1)])) / 2; lathe(sn, fr(q, z), [[2.2, -h * 0.52], [3.9, -h * 0.25], [4.1, 0], [3.9, h * 0.25], [2.2, h * 0.52]], 12); }); });
-  g.blades = keep(fin(bl)); g.snakes = keep(fin(sn));
+  // tapered spatulas on beaded arms from the clamp (pp. 44-47), each lying on a cotton strip that protects the brain
+  const T = O.ret, E2 = [dot(T.e, O.X), dot(T.e, O.B)], X2 = [dot(T.x, O.X), dot(T.x, O.B)], xy = (y, x = 0) => [E2[0] * y + X2[0] * x, E2[1] * y + X2[1] * x]; g.sp = [];
+  for (const k of T.both ? [1, -1] : [1]) {
+    const bl = geo(), sn = geo(), ct = geo(), th = geo(), d = xy(k), y1 = T.both ? T.D / 2 : T.y0 + T.D, w0 = clamp(O.R * 0.62, 7, 15), bt = O.boneT, edge = O.R + 1.5, tip = Math.min(O.a.L * 0.8, O.duraT + 40), S1 = [[edge + 20, bt - (d[1] > -0.2 ? 40 : 22)], [edge + 8, bt - (d[1] > -0.2 ? 29 : 15)], [Math.min(edge, y1 + 7), Math.min(bt, O.duraT) - 6], [y1 + 0.6, O.duraT + 1], [y1 - 1.3, O.duraT + 9], [y1 - 1.5, (O.duraT + 9 + tip) / 2], [y1 - 1.1, tip]];
+    S1.slice(0, 3).forEach((q, i) => { const [x, y] = xy(k * q[0]), t = g.hs(x, y) ?? g.hb(x, y); if (t != null && i < 2) q[1] = Math.min(q[1], t - (y > O.R * 0.6 ? 36 : 8) + i * 3); });
+    const curve = off => { const P = S1.map(([y, t]) => O.at(...xy(k * (y + off)), t)), Q = []; for (let i = 0; i + 1 < P.length; i++) for (let j = 0; j < 5; j++) { const u = j / 5, p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(P.length - 1, i + 2)]; Q.push([0, 1, 2].map(m => 0.5 * (2 * p1[m] + (p2[m] - p0[m]) * u + (2 * p0[m] - 5 * p1[m] + 4 * p2[m] - p3[m]) * u * u + (3 * p1[m] - p0[m] - 3 * p2[m] + p3[m]) * u * u * u))); } Q.push(P[P.length - 1]); return Q; };
+    const Bc = curve(0), taper = (gg, Q, wa, wb, h) => rings(gg, Q.map((p, i) => { const n = Q.length, z = norm(sub(Q[Math.min(n - 1, i + 1)], Q[Math.max(0, i - 1)])), W = T.x, H = norm(cross(z, W)), u = i / (n - 1), end = Math.min(1, (n - 1 - i) / 2.2 + 0.45), ww = (wa + (wb - wa) * u) / 2 * end; return [[ww, h / 4], [ww * 0.9, h / 2], [-ww * 0.9, h / 2], [-ww, h / 4], [-ww, -h / 4], [-ww * 0.9, -h / 2], [ww * 0.9, -h / 2], [ww, -h / 4]].map(([p1, p2]) => add(p, add(mul(W, p1), mul(H, p2)))); }));
+    taper(bl, Bc, w0, w0 * 0.66, 0.9); const Ct = curve(0.95).slice(13); taper(ct, Ct, w0 + 3, w0 * 0.66 + 3.5, 0.9); const c0 = Ct[0]; wire(th, bez(c0, add(c0, add(mul(O.a.d, 9), dir2(O, d[0] * 5, d[1] * 5))), O.at(...xy(k * (edge + 12), 12), bt - 13), O.at(...xy(k * (edge + 34), 20), bt - 8), 16), 0.45);
+    const at0 = Bc[0], en = g.clamp.ends.slice().sort((p, q) => dot(sub(q, p), dir2(O, d[0], d[1])))[0], K = bez(at0, add(at0, add(mul(O.a.d, 26), dir2(O, d[0] * 40, d[1] * 40))), add(en, add(mul(w, -52), mul(O.a.d, 26))), add(en, mul(w, -12)), 34);
+    K.forEach((q, j) => { const z = sub(K[Math.min(34, j + 1)], K[Math.max(0, j - 1)]), h = len(z) / 2, m = 0.8 + 0.35 * j / 34; lathe(sn, fr(q, z), [[2.2 * m, -h * 0.52], [3.9 * m, -h * 0.25], [4.1 * m, 0], [3.9 * m, h * 0.25], [2.2 * m, h * 0.52]], 12); }); // largest beads next to the clamp
+    lathe(sn, fr(at0, sub(Bc[0], Bc[2])), [[0.01, -5], [3.4, -5], [3.4, -5], [3.4, 4], [3.4, 4], [0.01, 4]], 18); g.sp.push({ k, bl: keep(fin(bl)), sn: keep(fin(sn)), ct: keep(fin(ct)), th: keep(fin(th)) });
+  }
 }
+function wallGear(O, g, keep) { // the two faces of brain that come apart, coloured from the MRI labels: grey, white and deep grey matter
+  const T = O.ret, a = O.a, X0 = O.R * 1.8, nx = Math.ceil(X0 * 2 / 1.5), t0 = O.duraTop - 1, nt = Math.ceil((a.L + 7 - t0) / 1.2), P = [], N = [], A = [], I = [], cls = p => { const id = labAt(p) & 0x7fff, s = id && S.byLab[id]; if (s) return s.sys === 'cortex' || s.sys === 'cereb' ? 5 : /white|callos|capsule|fornix|commissure/i.test(s.name) || s.sys === 'white' ? 100 : STILL.has(s.sys) || VESSEL.has(s.sys) || s.sys === 'vent' ? -1 : 255; return tisAt(p) === 4 ? 100 : -1; };
+  for (const k of [1, -1]) { const b = P.length / 3, C = []; for (let i = 0; i <= nx; i++) for (let j = 0; j <= nt; j++) { const p = add(add(a.entry, add(mul(T.x, -X0 + i / nx * 2 * X0), mul(T.e, T.y0))), mul(a.din, t0 + j * 1.2)), c = cls(p); P.push(...add(p, mul(T.e, k * 0.05))); N.push(...mul(T.e, -k)); A.push(Math.max(0, c)); C.push(c); }
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nt; j++) { const q = [i * (nt + 1) + j, (i + 1) * (nt + 1) + j, i * (nt + 1) + j + 1, (i + 1) * (nt + 1) + j + 1]; if (q.some(v => C[v] < 0)) continue; const [u, v, w, z] = q.map(v => v + b); k * dot(cross(T.x, a.din), T.e) < 0 ? I.push(u, v, w, v, z, w) : I.push(u, w, v, v, w, z); } }
+  g.wall = I.length ? keep(mkMesh(new Float32Array(P), new Float32Array(N), new Uint8Array(A), new Uint32Array(I))) : null;
+}
+// turn that carries the planned line onto the skull's own normal, so a burr hole sits square to the bone
+const rotFrame = (din, n) => { const f = mul(n, -1), ax = cross(din, f), l = len(ax), q = v => l < 1e-4 ? v : rotV(v, mul(ax, 1 / l), Math.asin(Math.min(1, l))); return { x: q([1, 0, 0]), y: q([0, 1, 0]), z: q([0, 0, 1]) }; };
 const dir2 = (O, x, y) => add(mul(O.X, x), mul(O.B, y));
 function tableArm(g) { // jointed arm from the clamp to the end of the table, rebuilt when the head moves
   const p = S.pose, key = [p.turn, p.flex, p.vertex, p.table, p.body].join(); if (g.armKey === key) return; g.armKey = key; if (g.arm) { dropMesh(g.arm); dropMesh(g.armJ); }
@@ -2397,78 +2474,95 @@ function tableArm(g) { // jointed arm from the clamp to the end of the table, re
 }
 function dropGear(O) { const g = O && O.gear; if (!g) return; g.all.forEach(dropMesh); dropMesh(g.arm); dropMesh(g.armJ); }
 function tools(k) { // instruments, tip at the origin, handle up z: [mesh, colour, metal, spins]
-  G.tools = G.tools || {}; if (G.tools[k]) return G.tools[k]; const A = geo(), H = geo(), C = geo(), D = geo();
-  const hand = (z, s = 1) => { lathe(H, W0, [[2.2, z], [4.2 * s, z + 6], [5.4 * s, z + 9], [5.4 * s, z + 9], [5.9 * s, z + 10, 1], [5.9 * s, z + 34, 1], [5.4 * s, z + 35], [5.4 * s, z + 35], [6.6 * s, z + 40], [6.9 * s, z + 74], [6 * s, z + 80], [6 * s, z + 80], [3, z + 82]], 48, 16); lathe(C, W0, [[6.1 * s, z + 35.5], [7 * s, z + 36], [7 * s, z + 39.5], [6.4 * s, z + 40]], 32); wire(D, bez([0, 0, z + 80], [0, 0, z + 125], [30, 10, z + 150], [95, 50, z + 170], 20), 1.7); };
-  if (k === 'perf') { lathe(A, W0, [[0.05, 0], [2.2, 0.7, 1], [4.4, 3, 1], [5.4, 6, 1], [5.4, 10, 1], [5, 11, 1], [5, 11], [2.6, 12.5], [2, 14], [2, 34]], 48, 6, 0.07); hand(28); }
+  G.tools = G.tools || {}; if (G.tools[k]) return G.tools[k]; const A = geo(), H = geo(), C = geo(), D = geo(), E = geo();
+  const hand = (z, s = 1) => { lathe(H, W0, [[2.2, z], [4.2 * s, z + 6], [5.4 * s, z + 9], [5.4 * s, z + 9], [5.9 * s, z + 10, 1], [5.9 * s, z + 34, 1], [5.4 * s, z + 35], [5.4 * s, z + 35], [6.6 * s, z + 40], [6.9 * s, z + 74], [6 * s, z + 80], [6 * s, z + 80], [3, z + 82]], 48, 16); lathe(C, W0, [[6.1 * s, z + 35.5], [7 * s, z + 36], [7 * s, z + 39.5], [6.4 * s, z + 40]], 32); wire(D, bez([0, 0, z + 80], [0, 0, z + 110], [55, 0, z + 112], [170, 0, z + 20], 24), 1.5); };
+  if (k === 'perf') { // two cutters in one: a narrow one leading, a wide one behind it, which is what leaves the ledge
+    lathe(A, W0, [[0.05, 0], [1.2, 0.1, 1], [5.3, 0.9, 1], [5.39, 2.3, 1], [5.39, 2.4, 1], [6.95, 2.9, 1], [7, 4, 1], [7, 13, 1], [6.6, 14, 1], [6.6, 14], [6, 14.5]], 72, 3, 0.035); lathe(C, W0, [[6.4, 14], [7.7, 14.4], [7.7, 14.4], [7.7, 21], [7.7, 21], [6, 21.5]], 40);
+    lathe(H, W0, [[5, 21], [5, 30], [5, 30], [3.2, 31], [3.2, 40], [3.2, 40], [6.5, 41], [8, 46], [8, 46]], 32); lathe(E, W0, [[7, 45], [7.6, 47], [7.6, 47], [7.8, 47.5, 1], [7.8, 62, 1], [7.6, 62.5], [7.6, 62.5], [6.6, 65], [6.6, 69], [7.8, 72], [8, 92], [7, 100], [7, 100], [3, 102]], 120, 40); wire(D, bez([0, 0, 99], [0, 0, 128], [55, 0, 130], [170, 0, 20], 24), 1.6); }
   if (k === 'burr') { lathe(A, W0, [[0.05, 0], [2.4, 0.7, 1], [4, 2.4, 1], [4.5, 4.4, 1], [4, 6.6, 1], [2.4, 8.2, 1], [1.5, 9], [1.4, 9], [1.4, 44]], 60, 12, 0.05); hand(36, 0.85); }
-  if (k === 'saw') { lathe(A, W0, [[1.2, -9], [1.25, -8, 1], [1.25, 9, 1], [1.6, 10], [1.6, 30]], 24, 4, 0.12); sweep(H, [[-3.4, 0, -10], [0, 0, -10.2], [6, 0, -9.7]], [0, 1, 0], 4.2, 0.9); sweep(H, [[-3, 0, -10], [-3.2, 0, 0], [-3.2, 0, 12], [0, 0, 22]], [0, 1, 0], 2.4, 1.3); hand(18); }
+  if (k === 'saw') { // craniotome: a slim side-cutting bit, a strut behind it in the cut, and a foot that rides under the bone
+    lathe(A, W0, [[0.5, -9.4], [0.95, -9, 1], [1.12, -8, 1], [1.12, 10, 1], [1.2, 13], [1.2, 24]], 36, 3, 0.16);
+    sweep(H, [[-4.2, 0, -9.6], [-2.6, 0, -10.1], [0, 0, -10.3], [2.6, 0, -10.2], [4.4, 0, -9.7], [5.4, 0, -8.9]], [0, 1, 0], 4.4, 0.8); sweep(H, [[-3, 0, -10], [-3.1, 0, -4], [-3.1, 0, 6], [-2.9, 0, 12], [-2, 0, 17]], [0, 1, 0], 1.4, 1.7);
+    lathe(H, W0, [[1.5, 12.5], [3, 13.5], [3.5, 16], [3.7, 34], [3.7, 34], [4.6, 35.5], [4.6, 38], [4.6, 38], [4.1, 38.5], [4.1, 41], [6.6, 50], [6.6, 50]], 32); lathe(C, W0, [[6.6, 49.6], [7.1, 50.2], [7.1, 50.2], [7.1, 53], [7.1, 53], [6.5, 53.4]], 40);
+    lathe(E, W0, [[6.5, 53], [7.3, 54.5], [7.3, 54.5], [7.5, 55, 1], [7.5, 86, 1], [7.3, 86.5], [7.3, 86.5], [6.7, 88], [6.7, 92], [7.4, 94], [7.4, 112], [7.4, 112], [5, 114], [3, 118]], 96, 24); wire(D, bez([0, 0, 116], [0, 0, 145], [55, 0, 145], [170, 0, 30], 24), 1.4); }
+  if (k === 'bip') [[H, 1], [E, -1]].forEach(([q, m]) => { sweep(q, [[0.5 * m, 0, 0], [0.9 * m, 0, 8], [1.8 * m, 0, 30], [2.4 * m, 0, 42]], [0, 1, 0], 1.5, 1.1); sweep(m > 0 ? C : D, [[2.4 * m, 0, 41], [3.2 * m, 6, 62], [5.2 * m, 9, 92], [4.4 * m, 10, 128], [1.4 * m, 10, 150]], [0, 1, 0], 5, 1.7); });
+  if (k === 'suck') { lathe(H, W0, [[1.0, 0], [1.0, 0], [1.25, 0.6], [1.25, 58], [1.9, 60], [1.9, 74]], 18); sweep(H, [[0, 0, 72], [0, 3, 84], [0, 10, 96], [0, 16, 120]], [1, 0, 0], 4.6, 4.6); sweep(H, [[0, 4, 86], [0, 7, 92], [0, 9.5, 97]], [1, 0, 0], 9, 6); wire(D, bez([0, 15, 118], [0, 24, 150], [30, 60, 165], [80, 130, 90], 18), 3); }
+  if (k === 'elev') { sweep(H, [[0, 6.5, 1.2], [0, 3, 0.1], [0, -1.5, 1.6], [0, -5, 6]], [1, 0, 0], 7, 0.8); sweep(H, [[0, -4.5, 5], [0, -7, 14], [0, -8, 30]], [1, 0, 0], 3.4, 2.6); lathe(E, fr([0, -8, 28], [0, -0.05, 1]), [[1.4, 0], [3.4, 4, 1], [3.8, 60, 1], [2.8, 74, 1], [1.4, 80], [1.4, 80], [0.01, 81]], 48, 8); }
+  if (k === 'sciss') [[H, 1], [E, -1]].forEach(([q, m]) => { sweep(q, [[0, 0, 0], [0.45 * m, -0.3, 6], [0.8 * m, -0.5, 14], [0.2 * m, 0, 22], [-1.5 * m, 0.5, 30], [-4.5 * m, 1, 60], [-5.5 * m, 1, 84]], [0, 1, 0], 2.1, 1.1); sweep(q, Array.from({ length: 24 }, (_, i) => [-10.5 * m + 6.4 * Math.cos(i / 24 * 6.2832), 1, 92 + 9 * Math.sin(i / 24 * 6.2832)]), [0, 1, 0], 2.4, 2.2, true); lathe(C, fr([-1.6, 0, 22], [1, 0, 0]), m > 0 ? [[0.01, 0], [1.5, 0], [1.5, 0], [1.5, 3.2], [1.5, 3.2], [0.01, 3.3]] : [[0.01, 0], [1, 0], [1, 1], [0.01, 1]], 14); });
   if (k === 'knife') { addPart(A, [[-0.3, -4.6, 13], [0.3, -4.6, 13], [0, 1.4, -0.6], [-0.35, 2.6, 13], [0.35, 2.6, 13], [0, -4.4, 5]], [0, 5, 1, 0, 2, 5, 1, 5, 2, 0, 3, 2, 1, 2, 4, 2, 3, 4, 0, 1, 4, 0, 4, 3]); sweep(H, [[0, -1, 11], [0, -1, 24], [0, -1, 60], [0, -1, 112], [0, -1, 120]], [0, 1, 0], 7.2, 2); sweep(D, [[0, -1, 34], [0, -1, 60]], [0, 1, 0], 7.6, 2.4); }
   if (k === 'driver') { lathe(A, W0, [[0.7, 0], [0.9, 1.4], [1.7, 3], [1.7, 40], [2.6, 42], [2.6, 48]], 20); lathe(C, W0, [[2.6, 46], [4.8, 50], [5.6, 55, 1], [5.6, 84, 1], [4.6, 90, 1], [3.6, 93], [3.6, 93], [0.01, 94]], 48, 8); lathe(H, W0, [[0.01, 93], [4.4, 94], [4.4, 94], [4.4, 97], [0.01, 98]], 28); }
   if (k === 'stapler') { sweep(H, [[0, 0, 0.5], [0, 0, 5], [0, 0, 15]], [1, 0, 0], 12, 7); sweep(D, [[0, 0, 14], [0, 3, 24], [0, 10, 46], [0, 22, 92], [0, 24, 98]], [1, 0, 0], 13, 15); sweep(C, [[0, -5, 22], [0, 1, 45], [0, 8.5, 76]], [1, 0, 0], 8, 5); }
   if (k === 'needle') { wire(A, Array.from({ length: 12 }, (_, i) => { const t = i / 11 * 3.1; return [0, 3.4 * Math.cos(t), 0.4 - 3.4 * Math.sin(t) + 3.4]; }), 0.32); sweep(H, [[0, 3.4, 2.6], [0, 3.4, 12], [0, 2.4, 30], [0, 5, 46], [0, 9, 110]], [1, 0, 0], 2.6, 2.2); sweep(H, [[0, 4.4, 2.6], [0, 4.4, 12], [0, 5.2, 30], [0, 2, 46], [0, -4, 110]], [1, 0, 0], 2.6, 2.2); lathe(C, fr([-2.6, 3.8, 31], [1, 0, 0]), [[0.01, 0], [2.6, 0], [2.6, 0], [2.6, 5.2], [2.6, 5.2], [0.01, 5.2]], 18); }
-  return G.tools[k] = [[fin(A), k === 'driver' || k === 'knife' || k === 'needle' ? STEEL : [0.84, 0.80, 0.72], 1, k !== 'knife' && k !== 'needle'], [fin(H), k === 'stapler' ? [0.92, 0.93, 0.95] : STEEL, k === 'stapler' ? 0 : 1, k === 'driver'], [fin(C), k === 'driver' ? [0.12, 0.34, 0.62] : k === 'needle' ? GOLD : [0.98, 0.45, 0.32], k === 'needle' ? 1 : 0, k === 'driver'], [fin(D), k === 'stapler' ? [0.88, 0.90, 0.93] : [0.13, 0.15, 0.19], 0, false]].filter(q => q[0]);
+  const T = G.tools[k] = [[fin(A), k === 'driver' || k === 'knife' || k === 'needle' ? STEEL : [0.84, 0.80, 0.72], 1, k !== 'knife' && k !== 'needle'], [fin(H), k === 'stapler' ? [0.92, 0.93, 0.95] : STEEL, k === 'stapler' ? 0 : 1, k === 'driver'], [fin(C), k === 'driver' ? [0.12, 0.34, 0.62] : k === 'needle' ? GOLD : k === 'perf' ? [0.08, 0.24, 0.78] : k === 'saw' ? [0.42, 0.74, 0.92] : k === 'sciss' ? STEEL : k === 'bip' ? [0.10, 0.30, 0.66] : [0.98, 0.45, 0.32], k === 'needle' || k === 'sciss' ? 1 : 0, k === 'driver'], [fin(D), k === 'stapler' ? [0.88, 0.90, 0.93] : k === 'bip' ? [0.10, 0.30, 0.66] : k === 'suck' ? [0.72, 0.80, 0.82] : [0.13, 0.15, 0.19], 0, false], [fin(E), k === 'perf' ? [0.66, 0.69, 0.74] : k === 'saw' ? [0.60, 0.63, 0.68] : STEEL, 1, false, true]].filter(q => q[0]); T.cable = 'perf burr saw'.includes(k) ? T.findIndex(q => q[1][0] === 0.13) : -1; return T; // the cable always trails away from the viewer
 }
-let PK = 0;
+let PK = 0, TI = 0; // for part(): keep the opening's cut on; surface detail to use
 const M4 = (f, s = 1) => [...mul(f.x, s), 0, ...mul(f.y, s), 0, ...mul(f.z, s), 0, ...f.o, 1];
 function part(u, m, col, metal = 0, cnt, both, from = 0) { // cnt: how many of the repeated items to show
-  if (!m) return; const n = cnt == null ? m.n : cnt <= 0 ? 0 : m.m[Math.min(m.m.length, Math.ceil(cnt)) - 1] || 0, n0 = from ? m.m[from - 1] : 0; if (n <= n0) return; gl.uniform1f(u.uMetal, metal); if (both) gl.uniform3fv(u.uBack, col);
+  if (!m) return; setTissue(u, TI, TI === 7 ? 2 : 0); gl.uniform4f(u.uPush, 0, 0, 0, 0); const n = cnt == null ? m.n : cnt <= 0 ? 0 : m.m[Math.min(m.m.length, Math.ceil(cnt)) - 1] || 0, n0 = from ? m.m[from - 1] : 0; if (n <= n0) return; gl.uniform1f(u.uMetal, metal); if (both) gl.uniform3fv(u.uBack, col);
   gl.uniform3fv(u.uCol, col); gl.uniform1f(u.uAlpha, 1); gl.uniform1f(u.uSel, 0); gl.uniform1f(u.uAOk, 0); gl.uniform1f(u.uSpec, metal ? 0.6 : 0.28); gl.uniform1f(u.uShin, metal ? 60 : 24); gl.uniform1f(u.uEmis, 0); gl.uniform1i(u.uClipOn, 0); gl.uniform1i(u.uKeyOn, PK); gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, n - n0, m.type, n0 * 4); gl.uniform1f(u.uMetal, 0); if (both) gl.uniform3f(u.uBack, 0, 0, 0);
 }
 function drawClamp(u) { const O = OPN, g = O && O.type === 'flap' && S.appr && O.id === S.appr.id && S.pose && !(S.depth > 2 && S.op == null) && gear(O); if (!g || !g.clamp) return; gl.useProgram(P.p); gl.uniform1i(u.uMv, 0); tableArm(g); part(u, g.cBar, DARK, 1); part(u, g.cPins, STEEL, 1); part(u, g.cAcc, [0.16, 0.44, 0.72], 0.6); part(u, g.arm, [0.62, 0.66, 0.73], 1); part(u, g.armJ, DARK, 1); }
 function drawTool(u, t, B) {
   const spin = S.op * (t.k === 'driver' ? 9 : 31), z = norm(add(t.n || OPN.a.d, mul(OPN.hand, t.tilt == null ? 0.7 : t.tilt))), f = fr(t.p, z, t.x || B), s = t.s || 1, c = Math.cos(spin), q = Math.sin(spin), F = { o: f.o, z: f.z, x: add(mul(f.x, c), mul(f.y, q)), y: add(mul(f.y, c), mul(f.x, -q)) }; gl.uniform1i(u.uMv, 2);
-  for (const [m, col, metal, sp] of tools(t.k)) { gl.uniformMatrix4fv(u.uM, false, M4(sp ? F : f, s)); part(u, m, col, metal); }
+  tools(t.k).forEach(([m, col, metal, sp, two], i) => { let Q = sp ? F : f; if (t.snip != null && t.k === 'sciss' && (i === 1 || two)) { const an = (two ? 1 : -1) * 0.16 * t.snip, c1 = Math.cos(an), s1 = Math.sin(an), x = add(mul(f.x, c1), mul(f.z, -s1)), z1 = add(mul(f.z, c1), mul(f.x, s1)), pv = add(f.o, mul(f.z, 22 * s)); Q = { x, y: f.y, z: z1, o: sub(pv, mul(z1, 22 * s)) }; } if (i === tools(t.k).cable) Q = fr(f.o, f.z, add(mul(G.cam.b, -1), mul(f.x, 0.01))); gl.uniformMatrix4fv(u.uM, false, M4(Q, s)); part(u, m, col, metal); });
   if (t.dust) { const g = G.chip || (G.chip = (() => { const k = geo(); addPart(k, [[1, 0, 0], [-1, 0.8, 0], [-1, -0.8, 0], [0, 0, 1.2]], [0, 1, 2, 0, 3, 1, 1, 3, 2, 2, 3, 0]); return fin(k); })()); // bone chips thrown off the burr
-    for (let i = 0; i < 26; i++) { const h = Math.sin(i * 127.1) * 43758.5, r1 = h - Math.floor(h), r2 = (r1 * 57.3) % 1, a = r1 * 6.283 * 7, l = (S.op * 1.9 + r2) % 1, v = 9 + 16 * r2, o = add(t.p, add(add(mul(f.x, Math.cos(a) * l * v), mul(f.y, Math.sin(a) * l * v)), mul(OPN.a.d, 3 + 34 * l * (1 - l) * (0.5 + r1) - 4 * l))); gl.uniformMatrix4fv(u.uM, false, M4(fr(o, [Math.cos(a + S.op * 9), Math.sin(a), 0.4]), 0.75 * (1 - l * 0.6))); part(u, g, [0.95, 0.90, 0.80]); } }
+    for (let i = 0; i < 26; i++) { const h = Math.sin(i * 127.1) * 43758.5, r1 = h - Math.floor(h), r2 = (r1 * 57.3) % 1, a = r1 * 6.283 * 7, l = (S.op * 1.9 + r2) % 1, v = 9 + 16 * r2, o = add(t.at || t.p, add(add(mul(f.x, Math.cos(a) * l * v), mul(f.y, Math.sin(a) * l * v)), mul(OPN.a.d, 3 + 34 * l * (1 - l) * (0.5 + r1) - 4 * l))); gl.uniformMatrix4fv(u.uM, false, M4(fr(o, [Math.cos(a + S.op * 9), Math.sin(a), 0.4]), 0.75 * (1 - l * 0.6))); part(u, g, [0.95, 0.90, 0.80]); } }
   gl.uniform1i(u.uMv, 0);
 }
 function drawOpening(u) {
   const o = G.op, O = OPN, a = O.a, n = a.d; gl.useProgram(P.p);
   const bend = (hinge, B, rad, th, gather = 1, flat = 1) => { gl.uniform1f(u.uBS, gather); gl.uniform1f(u.uBK, flat); gl.uniform1i(u.uMv, 1); gl.uniform4f(u.uBH, hinge[0], hinge[1], hinge[2], rad); gl.uniform3fv(u.uBF, mul(B, -1)); gl.uniform3fv(u.uBN, n); gl.uniform1f(u.uBT, th); };
   const piece = (list, back) => { gl.uniform1i(u.uInv, 1); gl.uniform3fv(u.uBack, back); for (const s of list) if ((S.ov.get(s.key) ?? 2) === 2) drawS(s, u, 1); };
-  const g = gear(O), edge = L => { if (L) for (const [m, col] of L) part(u, m, col, 0, null, true); }, plain = () => { gl.uniform1i(u.uInv, 0); gl.uniform1i(u.uMv, 0); };
+  const g = gear(O), edge = (L, ti = 0) => { TI = ti; if (L) for (const [m, col] of L) part(u, m, col, 0, null, true); TI = 0; }, rim = (L, inv, R, ti = 3) => { PK = 1; holeKey(u, O, R, o.bone.holes); gl.uniform1i(u.uInv, inv ? 1 : 0); edge(L, ti); PK = 0; gl.uniform1i(u.uInv, 0); }
+  // a flap is peeled from its free edge back to the hinge: the fold travels, and what it has not reached yet lies still
+  const peel = (R, p, rad, B, depth, end, g0 = 1, f0 = 1) => { const y = R - 2 * R * (1 - ease(p)), th = end * ease(p * 3.2); bend(add(add(a.entry, mul(B, y)), mul(a.din, depth(y))), B, rad, th, 1 - (1 - g0) * ease(p), f0 < 0 ? f0 : 1 - (1 - f0) * ease(p)); }, along = (h, base) => y => { const t = h(0, clamp(y, -O.Rs, O.Rs)), z = h(0, O.Rs * 0.98); return t == null || z == null ? base : base + clamp(t - z, -14, 14); }, plain = () => { gl.uniform1i(u.uInv, 0); gl.uniform1i(u.uMv, 0); };
   if (o.skin && o.skin.U && o.skin.ink) {
-    if (o.skin.R) { bend(O.at(0, O.Rs, O.hingeS), O.B, 7, o.skin.th); piece(O.skin, [0.74, 0.40, 0.34]); gl.uniform1i(u.uInv, 0); edge(g.skinIn); if (o.clips && g.clipIn) part(u, g.clipIn, [0.16, 0.46, 0.86], 0.25, o.clips * g.clipIn.m.length); plain(); edge(g.skinOut); if (o.clips && g.clipOut) part(u, g.clipOut, [0.16, 0.46, 0.86], 0.25, o.clips * g.clipOut.m.length); }
+    if (o.skin.R) { peel(O.Rs, o.skin.peel, 6 + 2 * o.skin.peel, O.B, along(g.hs, O.hingeS), g.lay); piece(O.skin, [0.74, 0.40, 0.34]); gl.uniform1i(u.uInv, 0); edge(g.skinIn, 1); if (o.clips && g.clipIn) part(u, g.clipIn, [0.16, 0.46, 0.86], 0.25, o.clips * g.clipIn.m.length); plain(); edge(g.skinOut, 1); if (o.clips && g.clipOut) part(u, g.clipOut, [0.16, 0.46, 0.86], 0.25, o.clips * g.clipOut.m.length); }
     if (o.staple) part(u, g.staples, STEEL, 1, o.staple * g.staple.length);
   }
   // thick neck muscle is swept aside and flattened, as under a retractor
-  if (o.muscle && o.muscle.R && o.muscle.U) { bend(O.at(0, O.Rm, O.hingeM), O.B, 5, o.muscle.th, ...(O.thick > 14 ? [1 - 0.45 * o.muscle.th / 2.75, 1 - (1 - 9 / O.thick) * o.muscle.th / 2.75] : [])); piece(O.muscle, [0.60, 0.26, 0.22]); }
+  if (o.muscle && o.muscle.R && o.muscle.U) { peel(O.Rm, o.muscle.peel, 2.6, O.B, along(g.hb, O.hingeM), g.lay, 0.55, -6); piece(O.muscle, [0.60, 0.26, 0.22]); }
   if (o.lift > 0 && o.gone < 1) { // up off the dura, then aside
-    const l1 = ease(o.lift * 2), l2 = ease(o.lift * 2 - 1), an = -0.5 * l1 - 0.35 * l2, k = 1 - o.gone * o.gone * o.gone, c = O.at(0, 0, O.boneT), f = mul(O.B, -1), to = add(c, add(mul(n, 26 * l1 + 70 * o.gone), mul(f, O.R * 1.9 * l2 + 150 * o.gone)));
+    // levered up on its far edge first, so the dura strips off, then clear
+    const pr = ease(o.lift / 0.42), l1 = ease((o.lift - 0.36) / 0.36), l2 = ease((o.lift - 0.6) / 0.4), an = -0.26 * pr - 0.34 * l1 - 0.25 * l2, k = 1 - o.gone * o.gone * o.gone, c = O.at(0, O.R, O.boneT + 3), f = mul(O.B, -1), to = add(c, add(mul(n, 24 * l1 + 70 * o.gone), mul(f, O.R * 1.9 * l2 + 150 * o.gone)));
     const cs = [0, 1, 2].map(i => mul(rotV([+(i === 0), +(i === 1), +(i === 2)], O.X, an), k)), t = sub(to, [0, 1, 2].map(r => cs[0][r] * c[0] + cs[1][r] * c[1] + cs[2][r] * c[2]));
     gl.uniform1i(u.uMv, 2); gl.uniformMatrix4fv(u.uM, false, [...cs[0], 0, ...cs[1], 0, ...cs[2], 0, ...t, 1]); piece(O.bone, [0.62, 0.50, 0.40]);
-    gl.uniform1i(u.uInv, 0); edge(g.boneIn); PK = 1; holeKey(u, O); gl.uniform1i(u.uInv, 1); (g.holes || []).forEach(edge); PK = 0;
+    rim(g.boneIn, false, 0); (g.holes || []).forEach(q => rim(q, true));
   }
   plain();
-  if (o.lift > 0 && !o.clear || o.rimOn) edge(g.boneOut);
-  if (g.holes && o.h && !o.clear) { if (o.lift > 0) { PK = 1; holeKey(u, O); } g.holes.forEach((q, i) => o.h > i + 0.8 && edge(q)); PK = 0; }
-  if (o.dust && g.dust) part(u, g.dust, [0.93, 0.88, 0.78], 0, o.dust);
-  if (o.tacks && !o.clear) part(u, g.tacks, SILK, 0, o.tacks * 8);
+  if (g.boneOut && O.type === 'flap' && (o.sawn > 0 || o.lift > 0)) { const wetK = o.lift > 0 ? 3 : 9; rim(g.boneOut, false, 0, wetK); if (!(o.lift > 0)) rim(g.boneIn, false, 0, wetK); }
+  if (g.holes && o.bone.holes) { if (!g.cup) { const q = g.cup = [geo(), geo()], r = O.hr * 0.77, W = fr([0, 0, 0], a.din, O.X); sweep(q[0], Array.from({ length: 40 }, (_, i) => pt(W, (O.hr + r) / 2 * Math.cos(i / 40 * 6.28318), (O.hr + r) / 2 * Math.sin(i / 40 * 6.28318), 0.2)), a.din, 0.4, O.hr - r, true); lathe(q[1], W, [[0.01, 0.9], [r * 0.3, 0.7], [r * 0.7, 0.1], [r, -0.2], [r, -0.2], [r, 1.4]], 36); g.cup = q.map(z => { const m = fin(z); if (m) g.all.push(m); return m; }); }
+    const cup = (m, h, t) => { gl.uniform1i(u.uMv, 2); gl.uniformMatrix4fv(u.uM, false, M4({ ...rotFrame(a.din, g.hb.n(h[0], h[1])), o: O.at(h[0], h[1], t) })); if (o.lift > 0) { PK = 1; } const q = O.holes.find(v => v.x === h[0] && v.y === h[1]), z = clamp((t - q.o) / (q.i - q.o), 0, 1); TI = 3; part(u, m, z < 0.25 ? BONEB[0][2] : z < 0.78 ? [0.70, 0.42, 0.32] : BONEB[2][2]); TI = 0; PK = 0; plain(); };
+    o.bone.holes.forEach((h, i) => { if (h[2] < -80) return; const q = O.holes[i]; rim(g.holes[i], false, o.lift > 0 ? O.R : 0); if (o.lift > 0) return; cup(g.cup[0], h, Math.min(h[2] - 2.4, q.s)); if (h[2] < q.i - 0.2) cup(g.cup[1], h, h[2]); }); }
+  if (o.dust && g.dust) part(u, g.dust, [0.93, 0.88, 0.78], 0, o.dust + (o.sawn || 0) * 28);
+  if (o.tacks) part(u, g.tacks, SILK, 0, o.tacks * 8);
   if (o.sewn) part(u, g.stitches, SILK, 0, o.sewn * g.sew.length);
-  if (o.way && g.blades) { const q = mul(n, 70 * (1 - ease(o.way * 1.3))); gl.uniform1i(u.uMv, 2); gl.uniformMatrix4fv(u.uM, false, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ...q, 1]); part(u, g.blades, STEEL, 1); part(u, g.snakes, [0.52, 0.56, 0.63], 1); plain(); }
+  if (o.way && g.sp) { // in over the edge, down along the surface, then the brain is drawn aside slowly
+    if (g.wall && o.ret > 0) { TI = 7; part(u, g.wall, [0.9, 0.8, 0.72], 0, null, true); TI = 0; }
+    const T = O.ret, inn = ease(o.way / 0.34); for (const q of g.sp) { const v = add(mul(n, 75 * (1 - inn)), mul(T.e, -q.k * (T.both ? T.D / 2 : T.D) * (1 - o.ret) + q.k * 6 * (1 - inn))); gl.uniform1i(u.uMv, 2); gl.uniformMatrix4fv(u.uM, false, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ...v, 1]); part(u, q.bl, STEEL, 1); part(u, q.sn, [0.52, 0.56, 0.63], 1); TI = 8; part(u, q.ct, [0.94, 0.93, 0.89], 0); TI = 0; part(u, q.th, [0.10, 0.45, 0.42], 0); plain(); } }
   if (o.plate && g.plates) { // each plate drops into place, then its screws go in one by one
     const w = o.screw || { i: g.screws.length, t: 1, up: 0 }; let j = 0, first = 0; g.plateOf.forEach((e, i) => { const a0 = i ? g.plateOf[i - 1] : 0; if (w.i >= a0) { j = i; first = a0; } });
     const fresh = w.i === first && w.t < 0.3 && o.screw; part(u, g.plates, TITAN, 1, fresh ? j : j + 1); if (fresh) { gl.uniform1i(u.uMv, 2); gl.uniformMatrix4fv(u.uM, false, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ...mul(n, 14 * (1 - ease(w.t / 0.3))), 1]); part(u, g.plates, TITAN, 1, j + 1, false, j); plain(); }
     const done = o.screw ? w.i : g.screws.length; part(u, g.screwM, GOLD, 1, done); part(u, g.slotM, [0.10, 0.08, 0.05], 0, done);
     if (o.screw) { const q = g.screws[w.i], an = S.op * 9, F = { o: pt(q, 0, 0, w.up), z: q.z, x: add(mul(q.x, Math.cos(an)), mul(q.y, Math.sin(an))), y: add(mul(q.y, Math.cos(an)), mul(q.x, -Math.sin(an))) }; if (!G.screw1) { const k = geo(); lathe(k, W0, SCREW, 18); G.screw1 = fin(k); } gl.uniform1i(u.uMv, 2); gl.uniformMatrix4fv(u.uM, false, M4(F)); part(u, G.screw1, GOLD, 1); plain(); }
   }
-  if (O.dura && o.showDura && !o.clear) {
-    const Rd = O.R - 2, own = O.BD !== O.B, th = ease(o.dura) * (own ? 2.6 : 1.8), sheet = () => { gl.bindVertexArray(O.dura.vao); gl.drawElements(gl.TRIANGLES, O.dura.n, O.dura.type, 0); };
-    gl.uniform3f(u.uCol, 0.80, 0.72, 0.68); gl.uniform1f(u.uAlpha, 1); gl.uniform1f(u.uSel, 0); gl.uniform1f(u.uAOk, 0); gl.uniform1f(u.uSpec, 0.35); gl.uniform1f(u.uShin, 30); gl.uniform1f(u.uEmis, 0); gl.uniform1i(u.uClipOn, 0); gl.uniform3f(u.uBack, 0.86, 0.80, 0.76);
-    const key = R => { gl.uniform1i(u.uKeyOn, 1); gl.uniform4f(u.uKey, a.entry[0], a.entry[1], a.entry[2], R); gl.uniform3fv(u.uKeyDir, a.din); gl.uniform1f(u.uKeyLen, 90); opEdge(u, O.BD, { U: 1 }); };
-    key(th > 0.01 ? Rd : 0); sheet(); if (th > 0.01) { gl.uniform1i(u.uInv, 1); bend(add(add(a.entry, mul(O.BD, Rd)), mul(a.din, O.hingeD)), O.BD, own ? O.hingeR : 3.5, th, 1 - ease(o.dura) * (own ? 0.35 : 0.55)); sheet(); gl.uniform1i(u.uInv, 0); gl.uniform1i(u.uMv, 0); }
+  if (O.dura && o.showDura && !(o.clear && O.type === 'burr')) {
+    const Rd = O.R - 2, own = O.BD !== O.B, th = o.dura > 0.004 ? 1 : 0, sheet = () => { gl.bindVertexArray(O.dura.vao); gl.drawElements(gl.TRIANGLES, O.dura.n, O.dura.type, 0); };
+    setTissue(u, S.colour === 'atlas' ? 0 : 4, o.beats ? 1 : 0); gl.uniform4f(u.uPush, 0, 0, 0, 0); gl.uniform3f(u.uCol, 0.82, 0.71, 0.66); gl.uniform1f(u.uAlpha, 1); gl.uniform1f(u.uSel, 0); gl.uniform1f(u.uAOk, 0); gl.uniform1f(u.uSpec, 0.35); gl.uniform1f(u.uShin, 30); gl.uniform1f(u.uEmis, 0); gl.uniform1i(u.uClipOn, 0); gl.uniform3f(u.uBack, 0.72, 0.60, 0.56);
+    const key = R => { gl.uniform1i(u.uKeyOn, 1); gl.uniform4f(u.uKey, a.entry[0], a.entry[1], a.entry[2], R); gl.uniform3fv(u.uKeyDir, a.din); gl.uniform1f(u.uKeyLen, 90); opEdge(u, O.BD, { U: 1, ring: o.cutD > 0 && !o.sewn ? Rd : 0, ink: o.cutD > 0 ? shoeAng(Rd, o.cutD) : 0 }); };
+    key(th > 0.01 ? Rd : 0); if (O.type === 'flap' && !(o.lift > 0)) opEdge(u, O.B, { ...o.bone, U: 2 }); sheet(); if (th > 0.01) { gl.uniform1i(u.uInv, 1); peel(Rd, o.dura, own ? O.hingeR : 3.5, O.BD, y => O.hingeD + (O.dt(Math.abs(y), Math.atan2(Math.sign(y) * dot(O.BD, O.B), Math.sign(y) * dot(O.BD, O.X))) - O.hingeD) * (1 - ease(o.dura)), own ? 2.6 : 2.2, own ? 0.65 : 0.5); sheet(); gl.uniform1i(u.uInv, 0); gl.uniform1i(u.uMv, 0); }
   }
   gl.uniform3f(u.uBack, 0, 0, 0);
-  if (o.tool) drawTool(u, o.tool, O.B);
+  if (o.tool) drawTool(u, o.tool, O.B); if (o.tool2) drawTool(u, o.tool2, O.B);
 }
-function holeKey(u, O) { const e = O.a.entry; gl.uniform4f(u.uKey, e[0], e[1], e[2], O.R); gl.uniform3fv(u.uKeyDir, O.a.din); gl.uniform1f(u.uKeyLen, O.deep + 14); opEdge(u, O.B, null); }
+function holeKey(u, O, R = O.R, holes = null) { const e = O.a.entry; gl.uniform4f(u.uKey, e[0], e[1], e[2], R); gl.uniform3fv(u.uKeyDir, O.a.din); gl.uniform1f(u.uKeyLen, O.deep + 14); opEdge(u, O.B, R ? null : { holes }); }
 let opPlay = 0;
 function endOp() { cancelAnimationFrame(opPlay); opPlay = 0; S.op = null; G.op = null; G.opClear = false; if (G.passTube) { dropMesh(G.passTube); G.passTube = null; } }
 function setOpening(p) {
   const a = S.appr; if (!a) return; const O = opening(a);
   if (S.op == null) { S.keyhole = true; if (S.slice !== 'off') setSlice('off'); closeCorridor(a, 0); }
   S.op = clamp(p, 0, O.total); const o = opState(O, S.op);
-  if (o.clear !== !!G.opClear) { if (o.clear) { clearCorridor(a, O.R); S.depth = 0; } else { S.ov.clear(); plainKey(a); } G.opClear = o.clear; afterVis(); }
+  if (o.clear !== !!G.opClear) { if (o.clear) { clearCorridor(a, O.R, 5, !!O.ret); S.depth = 0; } else { S.ov.clear(); plainKey(a); } G.opClear = o.clear; afterVis(); }
   if (G.passTube) { dropMesh(G.passTube); G.passTube = null; } if (o.pass > 0) G.passTube = buildTube(add(a.entry, mul(a.d, 40)), add(a.entry, mul(a.din, a.L * o.pass)), 1);
   const tb = norm(add(a.d, mul(tableDir(), 0.6))), hd = norm(cross(upAxis(), tb)); O.hand = norm(sub(hd, mul(a.d, dot(hd, a.d)))); // the hand comes in from the side of the usual view
   G.op = o; layerBtns(); syncOp(); G.need = true; schedule();
@@ -2476,10 +2570,10 @@ function setOpening(p) {
 function openView() { // closer, over the surgeon's shoulder
   const a = S.appr, b = norm(add(a.d, mul(tableDir(), 0.6))); animCam({ b, up: upAxis(), t: add(a.entry, mul(a.din, 12)), dist: Math.max(330, openR(a) * 13) / (1 - G.sh * 0.5) });
 }
-const OPVIEW = { skin: [1, -10], muscle: [0.9, -4], holes: [0.76, 6], hole: [0.72, 6], saw: [0.74, 16], lift: [0.92, 6], dura: [0.68, -6], brain: [0.55, -14], way: [0.6, 2], pass: [0.85, 10], drill: [0.7, 8], enter: [0.85, -8], sew: [0.58, 8], back: [0.88, 16], plate: [0.56, -12], mback: [0.85, -4], sback: [0.9, 10] };
+const OPVIEW = { skin: [1, -10], muscle: [0.9, -4], holes: [0.6, 30], hole: [0.56, 40], saw: [0.62, 30], lift: [0.8, 10], dura: [0.68, -6], brain: [0.55, -14], way: [0.5, 2], pass: [0.85, 10], drill: [0.7, 8], enter: [0.85, -8], sew: [0.58, 8], back: [0.88, 16], plate: [0.56, -12], mback: [0.85, -4], sback: [0.9, 10] };
 function follow(O, dt) { // while it plays, the camera drifts to the best view of each step, until you take hold of it
   const a = O.a, c = G.cam, s = O.stages.find(x => S.op <= x.b + 1e-6) || O.stages[0], [z, az] = OPVIEW[s.k] || [1, 0], q = 1 - Math.exp(-dt * 1.9), mix = (x, y) => add(mul(x, 1 - q), mul(y, q)), up = upAxis();
-  const b = rotV(norm(add(a.d, mul(tableDir(), s.k === 'way' ? 0.25 : 0.6))), up, (az + 5 * Math.sin(S.op * 0.5)) * RAD); c.b = norm(mix(c.b, b)); c.ref = up; c.u = perp(up, c.b); c.t = mix(c.t, add(a.entry, mul(a.din, 10))); c.dist += (Math.max(330, openR(a) * 13) * z * (isSmall() ? 1.28 : 1) / (1 - G.sh * 0.5) - c.dist) * q;
+  const b = rotV(norm(add(a.d, mul(a.entry[2] >= -15 ? tableDir() : Math.abs(a.entry[0]) < 20 ? [0, 0, 0.45] : mul(tableDir(), -0.4), (s.k === 'way' ? 0.25 : s.k === 'saw' || s.k === 'holes' || s.k === 'hole' ? 1.15 : 0.6)))), up, (az + 5 * Math.sin(S.op * 0.5)) * RAD); c.b = norm(mix(c.b, b)); c.ref = up; c.u = perp(up, c.b); const o = G.op, ctr = add(a.entry, mul(a.din, 10)); c.t = mix(c.t, o && o.look ? add(mul(ctr, 0.35), mul(o.look, 0.65)) : ctr); c.dist += (Math.max(330, openR(a) * 13) * z * (isSmall() ? 1.28 : 1) / (1 - G.sh * 0.5) - c.dist) * q;
 }
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 function playOpening() {
@@ -2593,7 +2687,7 @@ async function boot() {
         const m = e.data;
         if (m.cmd === 'lab') { S.lab = new Uint16Array(m.lab); res(); }
         else if (m.cmd === 'stats') { S.bb = new Int32Array(m.bb); const cnt = new Int32Array(m.cnt); for (const s of S.structs) if (s.lab) s.vox = cnt[s.lab]; }
-        else if (m.cmd === 'mesh') { gotMesh(m); prog.meshes = m.done; showProg(`Building surfaces · ${m.done} of ${m.total}`); building(m.done, m.total); }
+        else if (m.cmd === 'mesh') { gotMesh(m); prog.meshes = m.done; showProg(`Building surfaces · ${m.done} of ${m.total}`); building(m.done, m.total); if (m.done >= m.total) { G.built = true; if (S.op != null && S.appr) setOpening(Math.min(S.op, opening(S.appr).total)); } }
         else if (m.cmd === 'done') { w.terminate(); prog.meshes = prog.meshTotal; building(1, 1); if (S.tab === 'anatomy') renderTree(); else if (S.tab === 'quiz' && !S.quiz.cur) renderQuiz(); }
         else if (m.cmd === 'error') rej(new Error(m.msg));
       };
