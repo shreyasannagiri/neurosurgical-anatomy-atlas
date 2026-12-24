@@ -70,7 +70,7 @@ vec3 tissue(vec3 p){
     if(m==2.0) D*=smoothstep(0.0,6.0,abs(y-uRA.x)); if(m==3.0) D*=smoothstep(-3.0,5.0,y-uRA.x);
     float zf=1.0-smoothstep(uRB.x-5.0,uRB.x+9.0,t); if(uRB.y>0.0) zf*=1.0-smoothstep(uRB.y-8.0,uRB.y,t);
     float a=max(k*y,0.0)/(2.0*R), yn=k*y+D*exp(-a*a)*exp(-lx*lx/(1.9*R*R))*zf;
-    if(abs(m)==1.0&&D>0.0){ float f=(k>0.0?uRC.x:uRC.y)+uRB.w+0.02*lx*lx, e=yn-f, w=(1.0-smoothstep(uRC.z+3.0,uRC.z+13.0,lx))*(1.0-smoothstep(uRC.w,uRC.w+12.0,t)); yn=mix(yn,f+0.5*(e+sqrt(e*e+1.2)),w); }
+    if(abs(m)==1.0&&D>0.0){ float f=(k>0.0?uRC.x:uRC.y)+uRB.w+0.02*lx*lx, e=yn-f, w=(1.0-smoothstep(uRC.z+3.0,uRC.z+13.0,lx))*(1.0-smoothstep(uRC.w,uRC.w+12.0,t)); yn=mix(yn,f+0.5*(e+sqrt(e*e+1.2))+1.3*(exp(min(e,0.0)/14.0)-1.0)+0.4,w); }
     o+=uRE*(k*yn-y); }
   if(uRB.z!=0.0) o-=uRD*uRB.z*exp(-dot(q,q)/(2.4*R*R))*exp(-max(t,0.0)/40.0);
   return o; }`;
@@ -85,7 +85,8 @@ void main(){ vP=aP; vO=aO; vec3 w=aP, n=aN;
     float th=min(s/uBH.w,uBT), e=(s-uBH.w*th)*uBS; vec3 f=uBF*cos(th)+uBN*sin(th), m=uBN*cos(th)-uBF*sin(th);
     w=uBH.xyz+x+uBF*uBH.w*sin(th)+uBN*uBH.w*(1.0-cos(th))+f*e+m*k; float a=dot(aN,uBF), b=dot(aN,uBN); n=aN-a*uBF-b*uBN+a*f+b*m; } }
   else if(uMv==2){ w=(uM*vec4(aP,1.0)).xyz; n=mat3(uM)*aN; }
-  if(uRA.w>0.0) w+=tissue(aP);
+  if(uRA.w>0.0){ vec3 o0=tissue(aP); w+=o0; if(uRA.z!=0.0&&uRG.x+uRG.y>0.0&&dot(o0,o0)>0.02){ vec3 n0=normalize(aN), a=normalize(cross(n0,abs(n0.z)<0.8?vec3(0,0,1):vec3(1,0,0))), b=cross(n0,a);
+    vec3 m=cross(0.7*a+tissue(aP+0.7*a)-o0,0.7*b+tissue(aP+0.7*b)-o0); float l=length(m); if(l>0.02) n=normalize(mix(n0,m/l,smoothstep(0.02,0.10,l))); } }
   if(uPush.w>0.0){ vec3 d=aP-uPush.xyz; w+=uPushV*exp(-dot(d,d)/(uPush.w*uPush.w)); } // skin gives under a blade
   vN=n; vW=w; gl_Position=uVP*vec4(w,1.0); }`;
 const CUT = `
@@ -105,7 +106,7 @@ bool cut(vec3 p){
 const FS = `#version 300 es
 precision highp float;
 in vec3 vP; in vec3 vN; in float vO; in vec3 vW;
-uniform vec3 uEye, uCol, uL1, uL2, uBack; uniform float uAlpha, uSel, uAOk, uSpec, uShin, uEmis, uRing, uMetal, uInk; uniform vec4 uSpot; uniform vec3 uSpotD, uFib; uniform int uTis;
+uniform vec3 uEye, uCol, uL1, uL2, uBack; uniform vec4 uPick; uniform float uAlpha, uSel, uAOk, uSpec, uShin, uEmis, uRing, uMetal, uInk; uniform vec4 uSpot; uniform vec3 uSpotD, uFib; uniform int uTis;
 ${CUT}${TISSUE}
 float h3(vec3 p){ p=fract(p*0.3183099+0.1); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
 float ns(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f);
@@ -114,6 +115,7 @@ float vein(vec3 p, float w){ float a=ns(p)*0.7+ns(p*2.3+7.0)*0.3; return 1.0-smo
 out vec4 o;
 void main(){
   if(cut(vP)) discard;
+  if(uPick.w>0.0){ o=uPick.w<1.5?vec4(uPick.rgb,1.0):vec4(((uPick.w<2.5?vP:vW)-uPick.xyz)/(uPick.w<2.5?256.0:512.0),1.0); return; } // what is under a tap: which structure, or where
   vec3 N=normalize(vN); vec3 V=normalize(uEye-vW); bool back=!gl_FrontFacing; if(back) N=-N;
   vec3 K=uCol, Kb=uBack; float wet=1.0;
   if(uTis>0){ // surface detail while operating: 1 scalp, 2 muscle, 3 bone, 4 dura, 5 brain, 7 cut brain, 8 cotton
@@ -214,6 +216,7 @@ function orbit(from, dx, dy) { // turn from a remembered orientation by dx, dy r
 function roll(a, from = G.cam) { G.cam.u = perp(rotV(from.u, G.cam.b, a), G.cam.b); G.cam.ref = norm(rotV(from.ref, G.cam.b, a)); }
 function tanFov() { return Math.tan(15 * Math.PI / 180) * Math.max(1, 1.08 / (G.W / G.H)); }
 const panK = dist => 2 * tanFov() * dist / (cv.clientHeight || 1); // mm per screen pixel at the target
+$('#poseMore').addEventListener('click', () => { const w = $('#posebox').classList.toggle('wide'); $('#poseMore').textContent = w ? 'Less' : 'Adjust'; fitPose(); schedule(); });
 function resize() {
   const r = cv.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2) * (G.touching && G.slow ? 0.6 : 1);
   if (r.width < 2 || r.height < 2) return;
@@ -273,10 +276,10 @@ function mode(s) { // 0 hidden, 1 ghost, 2 solid
   return 0;
 }
 function pushUndo() { S.undo.push({ ov: new Map(S.ov), iso: S.iso ? new Set(S.iso) : null, depth: S.depth }); if (S.undo.length > 60) S.undo.shift(); }
-function undo() { const u = S.undo.pop(); if (!u) { toast('Nothing to undo'); return; } S.ov = u.ov; S.iso = u.iso; S.depth = u.depth; $('#depth').value = S.depth; afterVis(); }
+function undo() { if (G.noSp) { G.noSp = false; G.need = true; schedule(); return; } const u = S.undo.pop(); if (!u) { toast('Nothing to undo'); return; } S.ov = u.ov; S.iso = u.iso; S.depth = u.depth; $('#depth').value = S.depth; afterVis(); }
 function setOv(keys, m) { pushUndo(); for (const k of keys) S.ov.set(k, m); afterVis(); }
 function isolate(keys) { pushUndo(); S.iso = new Set(keys); afterVis(); toast(LITE ? 'Isolated. Tap undo or the + button to bring the rest back.' : 'Isolated. Use “Show everything” or Ctrl Z to bring the rest back.'); }
-function showAll() { pushUndo(); S.ov.clear(); S.iso = null; afterVis(); }
+function showAll() { G.noSp = false; pushUndo(); S.ov.clear(); S.iso = null; afterVis(); }
 function afterVis() { renderTicks(); layerBtns(); G.need = true; schedule(); if (S.tab === 'anatomy') renderTree(); }
 
 // ---------------- rendering ----------------
@@ -285,8 +288,8 @@ function frame() {
   raf = 0;
   // if this device cannot keep up while a finger is moving, draw fewer pixels until it lifts
   if (G.touching && !G.slow) { const now = performance.now(), dt = now - (G.lastF || 0); G.lastF = now; if (dt < 400) { G.ema = (G.ema || 16) * 0.8 + dt * 0.2; if (++G.nF > 12 && G.ema > 45) G.slow = true; } }
-  const live = S.op != null && G.op && G.op.beats && !still(); if (live) { const t = performance.now() / 1000, c = (t * 1.15) % 1; G.beat = 0.75 * (Math.exp(-Math.pow((c - 0.18) / 0.10, 2)) + 0.45 * Math.exp(-Math.pow((c - 0.46) / 0.13, 2))) + 0.45 * Math.sin(t * 1.5); if (!opPlay && performance.now() - (G.lastAct || 0) < 45000 && !document.hidden) { clearTimeout(G.beatT); G.beatT = setTimeout(() => { G.need = true; schedule(); }, 33); } } else G.beat = 0;
-  resize(); if (G.need) { G.need = false; draw(); compass(); } placePin(); placeLandmarks(); }
+  const live = S.op != null && G.op && G.op.beats && !still(); if (live) { const t = performance.now() / 1000, c = (t * 1.15) % 1; G.beat = 0.75 * (Math.exp(-Math.pow((c - 0.18) / 0.10, 2)) + 0.45 * Math.exp(-Math.pow((c - 0.46) / 0.13, 2))) + 0.45 * Math.sin(t * 1.5); G.amp = (G.amp ?? 1) + ((performance.now() - (G.lastPt || -1e9) < 5000 && !opPlay ? 0 : 1) - (G.amp ?? 1)) * 0.14; G.beat *= G.amp > 0.01 ? G.amp : 0; if (!opPlay && performance.now() - (G.lastAct || 0) < 45000 && !document.hidden) { clearTimeout(G.beatT); G.beatT = setTimeout(() => { G.soft = G.amp > 0.01; schedule(); }, G.amp > 0.01 ? 33 : 300); } } else G.beat = 0;
+  resize(); if (G.need || G.soft) { if (G.need) G.pickOK = false; G.need = G.soft = false; draw(); compass(); } placePin(); placeLandmarks(); }
 function placeLandmarks() {
   const box = $('#lms'); const a = S.appr;
   if (!a || !S.showLm || S.tab !== 'approach') { box.innerHTML = ''; return; }
@@ -456,8 +459,8 @@ function draw() {
   }
   // x-ray of the selection / quiz target
   const xr = S.quiz.cur && S.tab === 'quiz' && S.quiz.mode === 'name' ? S.quiz.cur : S.sel;
-  if (xr && xr.mesh) {
-    gl.useProgram(PX.p); gl.uniformMatrix4fv(PX.u.uVP, false, G.vp); gl.uniform3fv(PX.u.uEye, v.eye); gl.uniform3f(PX.u.uCol, 1, 0.83, 0.3);
+  if (xr && xr.mesh && !(S.op != null && G.op && (xr.layer <= 2 || ['cortex', 'wm', 'cereb'].includes(xr.sys)))) { // while operating, only for what lies deep: a glowing lobe would hide the field
+    gl.useProgram(PX.p); if (S.op != null && G.op && OPN) setTissue(PX.u, 0, ...tisOf(xr)); else setTissue(PX.u); gl.uniformMatrix4fv(PX.u.uVP, false, G.vp); gl.uniform3fv(PX.u.uEye, v.eye); gl.uniform3f(PX.u.uCol, 1, 0.83, 0.3);
     cutUniforms(PX.u, xr);
     gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE, gl.ZERO, gl.ONE); gl.depthMask(false); gl.depthFunc(gl.GREATER);
     gl.bindVertexArray(xr.mesh.vao); gl.drawElements(gl.TRIANGLES, xr.mesh.n, xr.mesh.type, 0);
@@ -472,10 +475,21 @@ function setTissue(u, tis = 0, bank = null, limit = 0, back = 0) { // bank: null
   gl.uniform3fv(u.uRO, a.entry); gl.uniform3fv(u.uRD, a.din); gl.uniform3fv(u.uRE, T ? T.e : O.B); gl.uniform4f(u.uRA, T ? T.mid : 0, 0, r > 0 ? bank : 0, O.R); gl.uniform4f(u.uRB, O.duraT + (a.L - O.duraT) * Math.min(1, 0.4 + 0.6 * r), limit, G.beat || 0, back);
   if (T) { gl.uniform2f(u.uRG, T.D[0] * r, T.D[1] * r); gl.uniform4f(u.uRC, T.f[0] - T.D[0] * (1 - r), T.f[1] - T.D[1] * (1 - r), T.w / 2, T.tip - (T.tip - O.duraT) * 0.8 * (1 - r)); }
 }
-function drawS(s, u, alpha) {
+function tisOf(s) { // [side of the gap, depth limit, how far under the cortex]
+  const T = OPN.ret, own = T && T.bank.get(s), v = VESSEL.has(s.sys), shut = G.op.showDura && !G.op.duraOpen && !(G.op.ret > 0);
+  return [own ? own : STILL.has(s.sys) || s === OPN.pic || /sinus/i.test(s.name) ? null : shut || !T || !v ? 0 : T.D[1] ? 2 : 3, v ? Math.min(OPN.duraT + 26, OPN.a.L - 6) : 0, own && s.sys !== 'cortex' && !(s.sys === 'cereb' && !/white|nucle/i.test(s.name)) ? 2.6 : 0];
+}
+function moved(p, s) { // where a point of a structure lies while the brain is retracted: the same rule as TISSUE, without the pulse
+  if (S.op == null || !G.op || !OPN || !OPN.ret || !(G.op.ret > 0)) return p; const O = OPN, a = O.a, T = O.ret, r = G.op.ret, [m, lim, back] = tisOf(s); if (!m) return p;
+  const ss = (l, h, x) => { x = clamp((x - l) / (h - l), 0, 1); return x * x * (3 - 2 * x); }, d = sub(p, a.entry), t = dot(d, a.din), q = sub(d, mul(a.din, t)), y = dot(q, T.e), lx = len(sub(q, mul(T.e, y))), k = m === 1 || m === 3 ? 1 : m === -1 ? -1 : y >= T.mid ? 1 : -1, i = k > 0 ? 0 : 1; let D = T.D[i] * r;
+  if (m === 2) D *= ss(0, 6, Math.abs(y - T.mid)); if (m === 3) D *= ss(-3, 5, y - T.mid); const z = O.duraT + (a.L - O.duraT) * Math.min(1, 0.4 + 0.6 * r); let zf = 1 - ss(z - 5, z + 9, t); if (lim > 0) zf *= 1 - ss(lim - 8, lim, t);
+  const g = Math.max(k * y, 0) / (2 * O.R); let yn = k * y + D * Math.exp(-g * g) * Math.exp(-lx * lx / (1.9 * O.R * O.R)) * zf;
+  if (Math.abs(m) === 1 && D > 0) { const f = T.f[i] - T.D[i] * (1 - r) + back + 0.02 * lx * lx, e = yn - f, tip = T.tip - (T.tip - O.duraT) * 0.8 * (1 - r), w = (1 - ss(T.w / 2 + 3, T.w / 2 + 13, lx)) * (1 - ss(tip, tip + 12, t)), v = f + 0.5 * (e + Math.sqrt(e * e + 1.2)) + 1.3 * (Math.exp(Math.min(e, 0) / 14) - 1) + 0.4; yn += (v - yn) * w; }
+  return add(p, mul(T.e, k * yn - y));
+}
+function drawS(s, u, alpha) { if (G.picking) pickId(u, G.picking.get(s) || 0);
   if (S.op != null && G.op && OPN) { const t = S.colour === 'atlas' ? 0 : s.sys === 'skin' ? 1 : s.layer === 1 ? 2 : s.sys === 'bone' ? 3 : s.layer > 2 && !VESSEL.has(s.sys) && !STILL.has(s.sys) && s.sys !== 'vent' ? 5 : 0, v = VESSEL.has(s.sys); if (t === 2) gl.uniform3fv(u.uFib, OPN.B);
-    const T = OPN.ret, own = T && T.bank.get(s), shut = G.op.showDura && !G.op.duraOpen && !(G.op.ret > 0);
-    setTissue(u, t, own ? own : STILL.has(s.sys) || s === OPN.pic || /sinus/i.test(s.name) ? null : shut || !T || !v ? 0 : T.D[1] ? 2 : 3, v ? Math.min(OPN.duraT + 26, OPN.a.L - 6) : 0, own && s.sys !== 'cortex' && !(s.sys === 'cereb' && !/white|nucle/i.test(s.name)) ? 2.6 : 0);
+    setTissue(u, t, ...tisOf(s));
     const p = s.sys === 'skin' && G.op.press; gl.uniform4f(u.uPush, ...(p ? [...p.p, p.r] : [0, 0, 0, 0])); if (p) gl.uniform3fv(u.uPushV, p.v); } else { setTissue(u); gl.uniform4f(u.uPush, 0, 0, 0, 0); }
   const col = S.colour === 'atlas' ? s.atl : s.nat;
   gl.uniform3fv(u.uCol, col); gl.uniform1f(u.uAlpha, alpha);
@@ -540,31 +554,44 @@ function pick(px, py, touch) {
   const q = s && s !== h.s ? hitMesh(s, ray) : null; if (s && s !== h.s && (q ? len(sub(q, ray.o)) < h.t - 0.3 : h.s || touch)) return s;
   G.pickPt = h.p; return h.s;
 }
+const THINGS = [], pickId = (u, id) => { if (G.pickAt) gl.uniform4f(u.uPick, ...G.pickAt); else gl.uniform4f(u.uPick, (id & 255) / 255, ((id >> 8) & 255) / 255, 0, 1); }, thingId = n => { if (!n) return 0; let i = THINGS.indexOf(n); if (i < 0) i = THINGS.push(n) - 1; return 50000 + i; };
+function opPass() { // while operating, a tap looks through exactly what is on the screen: moved brain, folded flaps and instruments included
+  const u = P.u, any = S.structs.filter(s => s.mesh && mode(s) === 2 && !opHides(s)); gl.useProgram(P.p); gl.uniformMatrix4fv(u.uVP, false, G.vp); gl.uniform1i(u.uMv, 0); gl.uniform1i(u.uInv, 0); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
+  G.picking = new Map(any.map((s, i) => [s, i + 1])); for (const s of S.structs) if (s.mesh && !G.picking.has(s) && mode(s) === 2) G.picking.set(s, any.push(s));
+  try { for (const s of any) if (!opHides(s)) drawS(s, u, 1); TH = ''; if (S.pose && G.body && S.appr.entry[2] > -108) { pickId(u, 0); drawProp(u, G.body, [0, 0, 0]); } if (S.pose && S.appr) { TH = 'Head clamp and retractor arm'; drawClamp(u); TH = ''; } drawOpening(u); }
+  finally { G.picking = null; TH = ''; gl.useProgram(P.p); gl.uniform4f(u.uPick, 0, 0, 0, 0); }
+  return any;
+}
+function opPoint(px, py) { // the tapped spot: p in the head as scanned, w where it lies now
+  const r = cv.getBoundingClientRect(), k = G.pickW / r.width, x = clamp(Math.floor(px * k), 0, G.pickW - 1), y = clamp(Math.floor((1 - py / r.height) * G.pickH), 0, G.pickH - 1), out = new Uint8Array(4), get = at => { G.pickAt = at; gl.bindFramebuffer(gl.FRAMEBUFFER, G.pickFB); gl.viewport(0, 0, G.pickW, G.pickH); gl.enable(gl.SCISSOR_TEST); gl.scissor(x, y, 1, 1); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); opPass(); gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, out); gl.disable(gl.SCISSOR_TEST); G.pickAt = null; return out[3] ? [0, 1, 2].map(i => out[i] / 255 * (at[3] < 2.5 ? 256 : 512) + at[i]) : null; };
+  const c = S.dims.map((d, i) => S.O[i] + d / 2), p = get([...c.map(v => v - 128), 2]), w = get([...c.map(v => v - 256), 3]); G.pickOK = false; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindVertexArray(null); gl.viewport(0, 0, G.W, G.H); if (!p || !w) return null; const ray = rayAt(px, py); return { p, w: add(ray.o, mul(ray.d, dot(sub(w, ray.o), ray.d))) };
+}
 function pickPass() { // draws every structure in its own flat colour; leaves that buffer bound
-  ensurePick();
+  ensurePick(); if (G.pickOK) { gl.bindFramebuffer(gl.FRAMEBUFFER, G.pickFB); return G.pickAny; } G.pickOK = true; // nothing has moved since the last look
   gl.bindFramebuffer(gl.FRAMEBUFFER, G.pickFB); gl.viewport(0, 0, G.pickW, G.pickH);
   gl.clearColor(0, 0, 0, 0); gl.clearStencil(0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
+  if (S.op != null && G.op && OPN && !G.clip) return G.pickAny = opPass();
   gl.useProgram(PP.p); gl.uniformMatrix4fv(PP.u.uVP, false, G.vp);
   const list = S.structs.filter(s => s.mesh && mode(s) === 2 && !(G.clip && FLUID(s)));
   const any = list.length ? list : S.structs.filter(s => s.mesh && mode(s) === 1);
   any.forEach((s, i) => { const id = i + 1; gl.uniform3f(PP.u.uId, (id & 255) / 255, ((id >> 8) & 255) / 255, ((id >> 16) & 255) / 255); cutUniforms(PP.u, s); gl.bindVertexArray(s.mesh.vao); gl.drawElements(gl.TRIANGLES, s.mesh.n, s.mesh.type, 0); });
   if (G.clip && list.length && G.labTex) { const at = new Map(any.map((s, i) => [s, i + 1])); stencilCaps(true, (s, u) => { const id = at.get(s); gl.uniform3f(u.uFill, (id & 255) / 255, ((id >> 8) & 255) / 255, 128 / 255); }); } // blue 128 marks a filled cut face
-  return any;
+  return G.pickAny = any;
 }
 function pickMesh(px, py, touch) { // css px; a touch also catches thin vessels and nerves right beside the finger
   if (!G.vp) return null;
   const any = pickPass(), r = cv.getBoundingClientRect();
   const k = G.pickW / r.width, x = clamp(Math.floor(px * k), 0, G.pickW - 1), y = clamp(Math.floor((1 - py / r.height) * G.pickH), 0, G.pickH - 1);
-  const R = touch ? Math.round(14 * k) : 0, n = 2 * R + 1, out = new Uint8Array(4 * n * n);
+  const R = Math.round((touch ? 14 : S.op != null ? 5 : 0) * k), n = 2 * R + 1, out = new Uint8Array(4 * n * n);
   gl.readPixels(x - R, y - R, n, n, gl.RGBA, gl.UNSIGNED_BYTE, out);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindVertexArray(null);
   gl.viewport(0, 0, G.W, G.H);
-  const at = i => { const id = out[i] + (out[i + 1] << 8); return id ? any[id - 1] || null : null; };
+  const at = i => { const id = out[i] + (out[i + 1] << 8); return id >= 50000 ? { thing: THINGS[id - 50000] } : id ? any[id - 1] || null : null; };
   G.pickCap = out[4 * (R * n + R) + 2] >= 128;
   const mid = at(4 * (R * n + R)), thin = s => s.sys === 'artery' || s.sys === 'nerve' || s.sys === 'vein';
   const goal = S.tab === 'quiz' && S.quiz.mode === 'find' && S.quiz.cur, near = s => goal ? thin(s) === thin(goal) : thin(s); // in the quiz, favour the kind of structure asked for
-  if (!touch || (mid && near(mid))) return mid;
-  let best = null, bd = 1e9; const lim = (mid ? 6 : 14) * k;
+  if (!R || (mid && near(mid))) return mid;
+  let best = null, bd = 1e9; const lim = (!touch ? 5 : mid ? mid.thing ? 3 : 6 : 14) * k;
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const d = Math.hypot(i - R, j - R); if (d > lim || d >= bd) continue; const s = at(4 * (j * n + i)); if (s && (!mid || near(s))) { best = s; bd = d; } }
   return best || mid;
 }
@@ -610,11 +637,11 @@ function project(p) {
 function placePin() {
   const pin = $('#pin'), s = S.tab === 'quiz' ? null : S.sel;
   if (!s || !s.mesh || !mode(s)) { pin.style.display = 'none'; return; }
-  const q = project(anchorOf(s)); if (!q) { pin.style.display = 'none'; return; }
+  const an = anchorOf(s), q = project(s.anchor && s.anchorW ? an : moved(an, s)); if (!q) { pin.style.display = 'none'; return; }
   pin.style.display = 'block';
   const dot_ = pin.querySelector('.dot'), lbl = pin.querySelector('.lbl'), ln = $('#pinline');
   dot_.style.left = q[0] + 'px'; dot_.style.top = q[1] + 'px';
-  lbl.textContent = s.full; const lx = q[0] + 40, ly = q[1] - 46;
+  lbl.textContent = s.full; const R = cv.getBoundingClientRect(), lx = Math.max(16, Math.min(q[0] + 40, R.width - lbl.offsetWidth - 6)), ly = Math.max(q[1] - 46, 26); // kept inside the picture
   lbl.style.left = (lx - 14) + 'px'; lbl.style.top = (ly + 30) + 'px';
   ln.setAttribute('x1', q[0]); ln.setAttribute('y1', q[1]); ln.setAttribute('x2', lx); ln.setAttribute('y2', ly + 6);
 }
@@ -623,7 +650,7 @@ function placePin() {
 {
   const pts = new Map(); let drag = null, lastTap = 0, hoverT = 0;
   cv.addEventListener('contextmenu', e => e.preventDefault());
-  ['pointerdown', 'wheel'].forEach(t => cv.addEventListener(t, () => { G.opCam = false; G.lastAct = performance.now(); if (S.op != null) { G.need = true; schedule(); } }, { passive: true })); // taking hold of the view stops the guided camera
+  ['pointerdown', 'wheel'].forEach(t => cv.addEventListener(t, () => { G.opCam = false; G.lastPt = G.lastAct = performance.now(); if (S.op != null) { G.need = true; schedule(); } }, { passive: true })); // taking hold of the view stops the guided camera
   cv.addEventListener('pointerdown', e => {
     cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
     drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, b: G.cam.b, u: G.cam.u, ref: G.cam.ref, t: G.cam.t.slice(), dist: G.cam.dist, roll: e.altKey, touch: e.pointerType !== 'mouse', pan: e.shiftKey || e.button === 2 || e.button === 1, moved: 0, pinch: null };
@@ -632,7 +659,7 @@ function placePin() {
   });
   cv.addEventListener('pointermove', e => {
     if (pts.has(e.pointerId)) pts.set(e.pointerId, [e.clientX, e.clientY]);
-    if (!drag) { const now = performance.now(); if (now - hoverT > 70 && e.pointerType === 'mouse') { hoverT = now; const r = cv.getBoundingClientRect(); const s = pick(e.clientX - r.left, e.clientY - r.top); if (s !== S.hover) { S.hover = s; G.need = true; schedule(); } const tip = $('#tip'); if (s) { tip.style.display = 'block'; tip.textContent = s.full; tip.style.left = (e.clientX - r.left + 14) + 'px'; tip.style.top = (e.clientY - r.top + 12) + 'px'; } else tip.style.display = 'none'; } return; }
+    if (!drag) { const now = performance.now(); if (now - hoverT > 70 && e.pointerType === 'mouse' && !opPlay) { hoverT = now; G.lastPt = G.lastAct = now; const r = cv.getBoundingClientRect(); const s = pick(e.clientX - r.left, e.clientY - r.top), hs = s && s.thing ? null : s; if (hs !== S.hover) { S.hover = hs; G.soft = true; schedule(); } const tip = $('#tip'); if (s && s !== S.sel) { tip.style.display = 'block'; tip.textContent = s.full || s.thing; tip.style.left = (e.clientX - r.left + 14) + 'px'; tip.style.top = (e.clientY - r.top + 12) + 'px'; } else tip.style.display = 'none'; } return; }
     $('#tip').style.display = 'none';
     if (drag.pinch && pts.size === 2) { const [a, b] = [...pts.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); G.cam.dist = clamp(drag.pinch.dist * drag.pinch.d / Math.max(d, 1), 60, 1200);
       let tw = Math.atan2(b[1] - a[1], b[0] - a[0]) - drag.pinch.a; tw = Math.atan2(Math.sin(tw), Math.cos(tw)); if (!drag.pinch.tw && Math.abs(tw) > 0.17) { drag.pinch.tw = true; drag.pinch.a += Math.sign(tw) * 0.17; tw -= Math.sign(tw) * 0.17; } if (drag.pinch.tw) roll(tw, drag.pinch); // two fingers twisted past 10 degrees tilt the view
@@ -648,30 +675,33 @@ function placePin() {
     pts.delete(e.pointerId);
     if (drag && drag.moved < (drag.touch ? 8 : 5) && !drag.pinch && e.type === 'pointerup' && e.button === 0) {
       const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, s = pick(x, y, drag.touch), now = performance.now();
-      if (s && now - lastTap < 320) focusOn(s); else clickStruct(s, x, y);
+      if (s && !s.thing && now - lastTap < 320) focusOn(s); else clickStruct(s, x, y);
       lastTap = now;
     }
     if (!pts.size) { drag = null; if (G.touching) { G.touching = false; if (G.slow) { G.need = true; schedule(); } } }
     else if (drag) { const [q] = [...pts.values()]; Object.assign(drag, { x: q[0], y: q[1], sx: q[0], sy: q[1], b: G.cam.b, u: G.cam.u, ref: G.cam.ref, roll: false, t: G.cam.t.slice(), pinch: null, moved: 99 }); } // one finger left after a pinch: carry on from here
   };
   cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
-  cv.addEventListener('pointerleave', () => { if (S.hover) { S.hover = null; G.need = true; schedule(); } $('#tip').style.display = 'none'; });
+  cv.addEventListener('pointerleave', () => { if (S.hover) { S.hover = null; G.soft = true; schedule(); } $('#tip').style.display = 'none'; });
   cv.addEventListener('wheel', e => { e.preventDefault(); if (S.slice !== 'off' && !e.ctrlKey && !e.metaKey) { moveCut(clamp(e.deltaY * (e.deltaMode ? 1 : 0.035), -4, 4)); return; } G.cam.dist = clamp(G.cam.dist * Math.exp(e.deltaY * (e.ctrlKey ? 0.008 : 0.0012)), 60, 1200); G.need = true; schedule(); }, { passive: false });
 }
 function clickStruct(s, x, y) {
   if (S.tab === 'quiz' && S.quiz.mode === 'find') { if (s) quizAnswer(s); return; }
   if (!s) { if (S.tool === 'select') select(null); return; }
+  if (s.thing) { if (S.tool !== 'select' && /spatula|Cotton|Retractor arm/.test(s.thing)) { G.noSp = true; G.need = true; schedule(); toast('Retractors hidden; the brain stays open. Undo brings them back.'); } else toast(s.thing); return; }
   if (S.tool === 'hide') { setOv([s.key], 0); toast(`${s.full} hidden`); return; }
   if (S.tool === 'fade') { setOv([s.key], 1); return; }
   if (S.tool === 'isolate') { isolate([s.key]); select(s); return; }
-  const hp = G.pickPt || hitMesh(s, rayAt(x, y)) || nearestPoint(s, rayAt(x, y));
+  if (S.op != null && G.op && OPN && !G.clip) { const q = opPoint(x, y), d = rayAt(x, y).d; let p = q && q.p; if (p) for (const k of [0.8, 1.6, 2.6, 0, 4]) { const z = add(q.p, mul(d, k)); if (structAt(z) === s) { p = z; break; } } // the MRI gets the spot as scanned, the label stays where the tissue is now
+    const on = q && len(sub(moved(q.p, s), q.w)) < 6; s.anchor = on ? q.p : q ? q.w : null; s.anchorW = !!q && !on; select(s, p, true); return; }
+  s.anchorW = false; const hp = G.pickPt || hitMesh(s, rayAt(x, y)) || nearestPoint(s, rayAt(x, y));
   s.anchor = hp;
   select(s, hp ? G.pickPt || add(hp, mul(rayAt(x, y).d, 0.8)) : null, true);
 }
 function select(s, crossPt, hold) {
   if (S.sel && S.sel !== s) S.sel.anchor = null;
   S.sel = s;
-  if (s) { const p = crossPt || s.c; if (p) setCross(p, hold); }
+  if (s) { const p = crossPt || s.c; if (p) setCross(p, hold); if (S.tab === 'approach' && isPort()) grip.querySelector('span').textContent = 'Selected: ' + s.full; }
   G.need = true; schedule(); if (S.tab === 'anatomy') renderSide(); else renderTree();
   if (s && S.tab === 'anatomy') $('#side').scrollTop = 0;
 }
@@ -1502,7 +1532,7 @@ function splitGear(O, g, keep) { // under a sulcus the white matter itself is op
       for (let r = 0; r < 6; r++) { const A2 = new Map(); for (const [g1, g2] of rim) { for (const [x, y] of [[g1, g2], [g2, g1]]) { const q = A2.get(x) || [dep.get(x), 1]; q[0] += dep.get(y); q[1]++; A2.set(x, q); } } A2.forEach((q, g) => dep.set(g, q[0] / q[1])); }
       for (const [g1, g2] of rim) { if (dep.get(g1) < 1 && dep.get(g2) < 1) continue; const A1 = stack(g1), B1 = stack(g2); for (let j = 0; j < 8; j++) J.push(A1[j], A1[j + 1], B1[j], B1[j], A1[j + 1], B1[j + 1]); }
       if (!J.length) continue; const to = new Int32Array(P.length / 3).fill(-1), P2 = [], M2 = [], J2 = new Uint32Array(J.length); J.forEach((v, i) => { if (to[v] < 0) { to[v] = P2.length / 3; P2.push(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]); M2.push(M[v * 3], M[v * 3 + 1], M[v * 3 + 2]); } J2[i] = to[v]; }); // only the points this half uses
-      g.halves.push([keep(mkMesh(new Float32Array(P2), new Float32Array(M2), new Uint8Array(P2.length / 3).fill(105), J2)), k]); } }
+      g.halves.push([keep(mkMesh(new Float32Array(P2), new Float32Array(M2), new Uint8Array(P2.length / 3).fill(105), J2)), k, s]); } }
 }
 // turn that carries the planned line onto the skull's own normal, so a burr hole sits square to the bone
 const rotFrame = (din, n) => { const f = mul(n, -1), ax = cross(din, f), l = len(ax), q = v => l < 1e-4 ? v : rotV(v, mul(ax, 1 / l), Math.asin(Math.min(1, l))); return { x: q([1, 0, 0]), y: q([0, 1, 0]), z: q([0, 0, 1]) }; };
@@ -1536,11 +1566,11 @@ function tools(k) { // instruments, tip at the origin, handle up z: [mesh, colou
   if (k === 'needle') { wire(A, Array.from({ length: 12 }, (_, i) => { const t = i / 11 * 3.1; return [0, 3.4 * Math.cos(t), 0.4 - 3.4 * Math.sin(t) + 3.4]; }), 0.32); sweep(H, [[0, 3.4, 2.6], [0, 3.4, 12], [0, 2.4, 30], [0, 5, 46], [0, 9, 110]], [1, 0, 0], 2.6, 2.2); sweep(H, [[0, 4.4, 2.6], [0, 4.4, 12], [0, 5.2, 30], [0, 2, 46], [0, -4, 110]], [1, 0, 0], 2.6, 2.2); lathe(C, fr([-2.6, 3.8, 31], [1, 0, 0]), [[0.01, 0], [2.6, 0], [2.6, 0], [2.6, 5.2], [2.6, 5.2], [0.01, 5.2]], 18); }
   const T = G.tools[k] = [[fin(A), k === 'driver' || k === 'knife' || k === 'needle' ? STEEL : [0.84, 0.80, 0.72], 1, k !== 'knife' && k !== 'needle'], [fin(H), k === 'stapler' ? [0.92, 0.93, 0.95] : STEEL, k === 'stapler' ? 0 : 1, k === 'driver'], [fin(C), k === 'driver' ? [0.12, 0.34, 0.62] : k === 'needle' ? GOLD : k === 'perf' ? [0.08, 0.24, 0.78] : k === 'saw' ? [0.42, 0.74, 0.92] : k === 'sciss' ? STEEL : k === 'bip' ? [0.10, 0.30, 0.66] : [0.98, 0.45, 0.32], k === 'needle' || k === 'sciss' ? 1 : 0, k === 'driver'], [fin(D), k === 'stapler' ? [0.88, 0.90, 0.93] : k === 'bip' ? [0.10, 0.30, 0.66] : k === 'suck' ? [0.72, 0.80, 0.82] : [0.13, 0.15, 0.19], 0, false], [fin(E), k === 'perf' ? [0.66, 0.69, 0.74] : k === 'saw' ? [0.60, 0.63, 0.68] : STEEL, 1, false, true]].filter(q => q[0]); T.cable = 'perf burr saw'.includes(k) ? T.findIndex(q => q[1][0] === 0.13) : -1; return T; // the cable always trails away from the viewer
 }
-let PK = 0, TI = 0, TB = 0; // for part(): keep the opening's cut on; surface detail to use
+let PK = 0, TI = 0, TB = 0, TH = '', HL = 0; const TOOL = { perf: 'Perforator (cranial drill)', saw: 'Craniotome', elev: 'Periosteal elevator', sciss: 'Dural scissors', bip: 'Bipolar forceps', suck: 'Suction', driver: 'Screwdriver', knife: 'Scalpel', needle: 'Needle holder' }; // for part(): keep the opening's cut on; surface detail to use
 const M4 = (f, s = 1) => [...mul(f.x, s), 0, ...mul(f.y, s), 0, ...mul(f.z, s), 0, ...f.o, 1];
 function part(u, m, col, metal = 0, cnt, both, from = 0) { // cnt: how many of the repeated items to show
-  if (!m) return; setTissue(u, TI, TI === 7 ? TB : null, 0, TI === 7 ? 2.6 : 0); gl.uniform4f(u.uPush, 0, 0, 0, 0); const n = cnt == null ? m.n : cnt <= 0 ? 0 : m.m[Math.min(m.m.length, Math.ceil(cnt)) - 1] || 0, n0 = from ? m.m[from - 1] : 0; if (n <= n0) return; gl.uniform1f(u.uMetal, metal); if (both) gl.uniform3fv(u.uBack, col);
-  gl.uniform3fv(u.uCol, col); gl.uniform1f(u.uAlpha, 1); gl.uniform1f(u.uSel, 0); gl.uniform1f(u.uAOk, 0); gl.uniform1f(u.uSpec, metal ? 0.6 : 0.28); gl.uniform1f(u.uShin, metal ? 60 : 24); gl.uniform1f(u.uEmis, 0); gl.uniform1i(u.uClipOn, 0); gl.uniform1i(u.uKeyOn, PK); gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, n - n0, m.type, n0 * 4); gl.uniform1f(u.uMetal, 0); if (both) gl.uniform3f(u.uBack, 0, 0, 0);
+  if (!m) return; if (G.picking) pickId(u, typeof TH === 'number' ? TH : thingId(TH)); setTissue(u, TI, TI === 7 ? TB : null, 0, TI === 7 ? 2.6 : 0); gl.uniform4f(u.uPush, 0, 0, 0, 0); const n = cnt == null ? m.n : cnt <= 0 ? 0 : m.m[Math.min(m.m.length, Math.ceil(cnt)) - 1] || 0, n0 = from ? m.m[from - 1] : 0; if (n <= n0) return; gl.uniform1f(u.uMetal, metal); if (both) gl.uniform3fv(u.uBack, col);
+  gl.uniform3fv(u.uCol, col); gl.uniform1f(u.uAlpha, 1); gl.uniform1f(u.uSel, HL); gl.uniform1f(u.uAOk, 0); gl.uniform1f(u.uSpec, metal ? 0.6 : 0.28); gl.uniform1f(u.uShin, metal ? 60 : 24); gl.uniform1f(u.uEmis, 0); gl.uniform1i(u.uClipOn, 0); gl.uniform1i(u.uKeyOn, PK); gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, n - n0, m.type, n0 * 4); gl.uniform1f(u.uMetal, 0); if (both) gl.uniform3f(u.uBack, 0, 0, 0);
 }
 function drawClamp(u) { const O = OPN, g = O && O.type === 'flap' && S.appr && O.id === S.appr.id && S.pose && !(S.depth > 2 && S.op == null) && gear(O); if (!g || !g.clamp) return; gl.useProgram(P.p); gl.uniform1i(u.uMv, 0); tableArm(g); part(u, g.cBar, DARK, 1); part(u, g.cPins, STEEL, 1); part(u, g.cAcc, [0.16, 0.44, 0.72], 0.6); part(u, g.arm, [0.62, 0.66, 0.73], 1); part(u, g.armJ, DARK, 1); }
 function drawTool(u, t, B) {
@@ -1558,7 +1588,7 @@ function drawOpening(u) {
   // a flap is peeled from its free edge back to the hinge: the fold travels, and what it has not reached yet lies still
   const peel = (R, p, rad, B, depth, end, g0 = 1, f0 = 1) => { const y = R - 2 * R * (1 - ease(p)), th = end * ease(p * 3.2); bend(add(add(a.entry, mul(B, y)), mul(a.din, depth(y))), B, rad, th, 1 - (1 - g0) * ease(p), f0 < 0 ? f0 : 1 - (1 - f0) * ease(p)); }, along = (h, base) => y => { const t = h(0, clamp(y, -O.Rs, O.Rs)), z = h(0, O.Rs * 0.98); return t == null || z == null ? base : base + clamp(t - z, -14, 14); }, plain = () => { gl.uniform1i(u.uInv, 0); gl.uniform1i(u.uMv, 0); };
   if (o.skin && o.skin.U && o.skin.ink) {
-    if (o.skin.R) { peel(O.Rs, o.skin.peel, 6 + 2 * o.skin.peel, O.B, along(g.hs, O.hingeS), g.lay); piece(O.skin, [0.74, 0.40, 0.34]); gl.uniform1i(u.uInv, 0); edge(g.skinIn, 1); if (o.clips && g.clipIn) part(u, g.clipIn, [0.16, 0.46, 0.86], 0.25, o.clips * g.clipIn.m.length); plain(); edge(g.skinOut, 1); if (o.clips && g.clipOut) part(u, g.clipOut, [0.16, 0.46, 0.86], 0.25, o.clips * g.clipOut.m.length); }
+    if (o.skin.R) { peel(O.Rs, o.skin.peel, 6 + 2 * o.skin.peel, O.B, along(g.hs, O.hingeS), g.lay); piece(O.skin, [0.74, 0.40, 0.34]); gl.uniform1i(u.uInv, 0); edge(g.skinIn, 1); TH = 'Scalp clips'; if (o.clips && g.clipIn) part(u, g.clipIn, [0.16, 0.46, 0.86], 0.25, o.clips * g.clipIn.m.length); TH = ''; plain(); edge(g.skinOut, 1); TH = 'Scalp clips'; if (o.clips && g.clipOut) part(u, g.clipOut, [0.16, 0.46, 0.86], 0.25, o.clips * g.clipOut.m.length); TH = ''; }
     if (o.staple) part(u, g.staples, STEEL, 1, o.staple * g.staple.length);
   }
   // thick neck muscle is swept aside and flattened, as under a retractor
@@ -1575,30 +1605,30 @@ function drawOpening(u) {
   if (g.holes && o.bone.holes) { if (!g.cup) { const q = g.cup = [geo(), geo()], r = O.hr * 0.77, W = fr([0, 0, 0], a.din, O.X); sweep(q[0], Array.from({ length: 40 }, (_, i) => pt(W, (O.hr + r) / 2 * Math.cos(i / 40 * 6.28318), (O.hr + r) / 2 * Math.sin(i / 40 * 6.28318), 0.2)), a.din, 0.4, O.hr - r, true); lathe(q[1], W, [[0.01, 0.9], [r * 0.3, 0.7], [r * 0.7, 0.1], [r, -0.2], [r, -0.2], [r, 1.4]], 36); g.cup = q.map(z => { const m = fin(z); if (m) g.all.push(m); return m; }); }
     const cup = (m, h, t) => { gl.uniform1i(u.uMv, 2); gl.uniformMatrix4fv(u.uM, false, M4({ ...rotFrame(a.din, g.hb.n(h[0], h[1])), o: O.at(h[0], h[1], t) })); if (o.lift > 0) { PK = 1; } const q = O.holes.find(v => v.x === h[0] && v.y === h[1]), z = clamp((t - q.o) / (q.i - q.o), 0, 1); TI = 3; part(u, m, z < 0.25 ? BONEB[0][2] : z < 0.78 ? [0.70, 0.42, 0.32] : BONEB[2][2]); TI = 0; PK = 0; plain(); };
     o.bone.holes.forEach((h, i) => { if (h[2] < -80) return; const q = O.holes[i]; rim(g.holes[i], false, o.lift > 0 ? O.R : 0); if (o.lift > 0) return; cup(g.cup[0], h, Math.min(h[2] - 2.4, q.s)); if (h[2] < q.i - 0.2) cup(g.cup[1], h, h[2]); }); }
-  if (o.dust && g.dust) part(u, g.dust, [0.93, 0.88, 0.78], 0, o.dust + (o.sawn || 0) * 28);
-  if (o.tacks) part(u, g.tacks, SILK, 0, o.tacks * 8);
-  if (o.sewn) part(u, g.stitches, SILK, 0, o.sewn * g.sew.length);
-  if (o.way && g.sp && O.ret) { // in over the edge, down along the surface, then the brain is drawn aside slowly
-    if (g.halves && o.ret > 0) for (const [m, k] of g.halves) { TI = 7; TB = k > 0 || O.ret.both ? k : 0; part(u, m, [0.92, 0.84, 0.76], 0, null, true); TI = TB = 0; }
-    const T = O.ret, inn = ease(o.way / 0.34); for (const q of g.sp) { const v = add(mul(n, 75 * (1 - inn) + (T.tip - O.duraT) * 0.8 * (1 - o.ret)), mul(T.e, -q.k * T.D[q.k > 0 ? 0 : 1] * (1 - o.ret) + q.k * 6 * (1 - inn))); gl.uniform1i(u.uMv, 2); gl.uniformMatrix4fv(u.uM, false, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ...v, 1]); part(u, q.bl, STEEL, 1); part(u, q.sn, [0.52, 0.56, 0.63], 1); TI = 8; part(u, q.ct, [0.94, 0.93, 0.89], 0); TI = 0; part(u, q.th, [0.10, 0.45, 0.42], 0); plain(); } }
-  if (o.plate && g.plates) { // each plate drops into place, then its screws go in one by one
+  TH = 'Bone dust'; if (o.dust && g.dust) part(u, g.dust, [0.93, 0.88, 0.78], 0, o.dust + (o.sawn || 0) * 28);
+  TH = 'Dural tack-up stitches'; if (o.tacks) part(u, g.tacks, SILK, 0, o.tacks * 8);
+  TH = 'Dural stitches'; if (o.sewn) part(u, g.stitches, SILK, 0, o.sewn * g.sew.length);
+  TH = ''; if (o.way && g.sp && O.ret) { // in over the edge, down along the surface, then the brain is drawn aside slowly
+    if (g.halves && o.ret > 0) for (const [m, k, s] of g.halves) { if ((S.ov.get(s.key) ?? 2) !== 2) continue; TH = G.picking ? G.picking.get(s) || 0 : ''; HL = S.sel === s ? 1 : S.hover === s ? 0.35 : 0; TI = 7; TB = k > 0 || O.ret.both ? k : 0; part(u, m, [0.92, 0.84, 0.76], 0, null, true); TI = TB = HL = 0; TH = ''; }
+    const T = O.ret, inn = ease(o.way / 0.34); for (const q of G.noSp ? [] : g.sp) { const v = add(mul(n, 75 * (1 - inn) + (T.tip - O.duraT) * 0.8 * (1 - o.ret)), mul(T.e, -q.k * T.D[q.k > 0 ? 0 : 1] * (1 - o.ret) + q.k * 6 * (1 - inn))); gl.uniform1i(u.uMv, 2); gl.uniformMatrix4fv(u.uM, false, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ...v, 1]); TH = 'Brain spatula (retractor)'; part(u, q.bl, STEEL, 1); TH = 'Retractor arm'; part(u, q.sn, [0.52, 0.56, 0.63], 1); TH = 'Cotton strip protecting the brain'; TI = 8; part(u, q.ct, [0.94, 0.93, 0.89], 0); TI = 0; part(u, q.th, [0.10, 0.45, 0.42], 0); TH = ''; plain(); } }
+  TH = 'Titanium plates and screws'; if (o.plate && g.plates) { // each plate drops into place, then its screws go in one by one
     const w = o.screw || { i: g.screws.length, t: 1, up: 0 }; let j = 0, first = 0; g.plateOf.forEach((e, i) => { const a0 = i ? g.plateOf[i - 1] : 0; if (w.i >= a0) { j = i; first = a0; } });
     const fresh = w.i === first && w.t < 0.3 && o.screw; part(u, g.plates, TITAN, 1, fresh ? j : j + 1); if (fresh) { gl.uniform1i(u.uMv, 2); gl.uniformMatrix4fv(u.uM, false, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ...mul(n, 14 * (1 - ease(w.t / 0.3))), 1]); part(u, g.plates, TITAN, 1, j + 1, false, j); plain(); }
     const done = o.screw ? w.i : g.screws.length; part(u, g.screwM, GOLD, 1, done); part(u, g.slotM, [0.10, 0.08, 0.05], 0, done);
     if (o.screw) { const q = g.screws[w.i], an = S.op * 9, F = { o: pt(q, 0, 0, w.up), z: q.z, x: add(mul(q.x, Math.cos(an)), mul(q.y, Math.sin(an))), y: add(mul(q.y, Math.cos(an)), mul(q.x, -Math.sin(an))) }; if (!G.screw1) { const k = geo(); lathe(k, W0, SCREW, 18); G.screw1 = fin(k); } gl.uniform1i(u.uMv, 2); gl.uniformMatrix4fv(u.uM, false, M4(F)); part(u, G.screw1, GOLD, 1); plain(); }
   }
   if (O.dura && o.showDura && !(o.clear && O.type === 'burr')) {
-    const Rd = O.R - 2, own = O.BD !== O.B, th = o.dura > 0.004 ? 1 : 0, sheet = () => { gl.bindVertexArray(O.dura.vao); gl.drawElements(gl.TRIANGLES, O.dura.n, O.dura.type, 0); };
+    if (G.picking) pickId(u, thingId('Dura mater')); const Rd = O.R - 2, own = O.BD !== O.B, th = o.dura > 0.004 ? 1 : 0, sheet = () => { gl.bindVertexArray(O.dura.vao); gl.drawElements(gl.TRIANGLES, O.dura.n, O.dura.type, 0); };
     setTissue(u, S.colour === 'atlas' ? 0 : 4, o.beats ? 0 : null); gl.uniform4f(u.uPush, 0, 0, 0, 0); gl.uniform3f(u.uCol, 0.82, 0.71, 0.66); gl.uniform1f(u.uAlpha, 1); gl.uniform1f(u.uSel, 0); gl.uniform1f(u.uAOk, 0); gl.uniform1f(u.uSpec, 0.35); gl.uniform1f(u.uShin, 30); gl.uniform1f(u.uEmis, 0); gl.uniform1i(u.uClipOn, 0); gl.uniform3f(u.uBack, 0.72, 0.60, 0.56);
     const key = R => { gl.uniform1i(u.uKeyOn, 1); gl.uniform4f(u.uKey, a.entry[0], a.entry[1], a.entry[2], R); gl.uniform3fv(u.uKeyDir, a.din); gl.uniform1f(u.uKeyLen, 90); opEdge(u, O.BD, { U: 1, ring: o.cutD > 0 && !o.sewn ? Rd : 0, ink: o.cutD > 0 ? shoeAng(Rd, o.cutD) : 0 }); };
     key(th > 0.01 ? Rd : 0); if (O.type === 'flap' && !(o.lift > 0)) opEdge(u, O.B, { ...o.bone, U: 2 }); sheet(); if (th > 0.01) { gl.uniform1i(u.uInv, 1); peel(Rd, o.dura, own ? O.hingeR : 3.5, O.BD, y => O.hingeD + (O.dt(Math.abs(y), Math.atan2(Math.sign(y) * dot(O.BD, O.B), Math.sign(y) * dot(O.BD, O.X))) - O.hingeD) * (1 - ease(o.dura)), own ? 2.6 : 2.2, own ? 0.65 : 0.5); sheet(); gl.uniform1i(u.uInv, 0); gl.uniform1i(u.uMv, 0); }
   }
   gl.uniform3f(u.uBack, 0, 0, 0);
-  if (o.tool) drawTool(u, o.tool, O.B); if (o.tool2) drawTool(u, o.tool2, O.B);
+  if (o.tool) { TH = TOOL[o.tool.k] || 'Instrument'; drawTool(u, o.tool, O.B); } if (o.tool2) { TH = TOOL[o.tool2.k] || 'Instrument'; drawTool(u, o.tool2, O.B); } TH = '';
 }
 function holeKey(u, O, R = O.R, holes = null) { const e = O.a.entry; gl.uniform4f(u.uKey, e[0], e[1], e[2], R); gl.uniform3fv(u.uKeyDir, O.a.din); gl.uniform1f(u.uKeyLen, O.deep + 14); opEdge(u, O.B, R ? null : { holes }); }
 let opPlay = 0;
-function endOp() { cancelAnimationFrame(opPlay); opPlay = 0; S.op = null; G.op = null; G.opClear = false; if (G.passTube) { dropMesh(G.passTube); G.passTube = null; } }
+function endOp() { G.noSp = false; cancelAnimationFrame(opPlay); opPlay = 0; S.op = null; G.op = null; G.opClear = false; if (G.passTube) { dropMesh(G.passTube); G.passTube = null; } }
 function setOpening(p) {
   const a = S.appr; if (!a) return; const O = opening(a);
   if (S.op == null) { S.keyhole = true; if (S.slice !== 'off') setSlice('off'); closeCorridor(a, 0); }
@@ -1629,7 +1659,7 @@ function playFrom(O, end) {
   opPlay = requestAnimationFrame(step); syncOp();
 }
 function syncOp() {
-  const a = S.appr, on = !!a && !!S.pose; document.body.dataset.op = on ? S.op != null ? '2' : '1' : ''; if (!on) return; const O = opening(a), sl = $('#opPos');
+  const a = S.appr, on = !!a && !!S.pose; { const was = document.body.dataset.op, now = on ? S.op != null ? '2' : '1' : ''; if (was !== now) { document.body.dataset.op = now; fitPose(); } } if (!on) return; const O = opening(a), sl = $('#opPos');
   sl.max = O.total; sl.value = S.op || 0; const s = S.op == null ? null : O.stages.find(x => S.op <= x.b + 1e-6) || O.stages[O.stages.length - 1];
   $('#opName').textContent = s ? S.op === 0 ? 'Skin' : s.name : 'Open it step by step'; $('#opPlay').textContent = opPlay ? '❚❚' : '▶'; $('#opPlay').setAttribute('aria-label', opPlay ? 'Pause' : 'Play the opening');
 }
@@ -1809,7 +1839,7 @@ function upload3D() {
 }
 function initDone() {
   initMV(); const ac = [0, 0, 0]; setCross(ac);
-  window.NA = { S, G, gear, follow, opening, setOpening, playOpening, setDepth,  KB, gl, cv, draw, pickPass, capHit, hitMesh, rayAt, camVecs, lookFrom, setPose, poseM, tableView, scopeView, roll, orbit, tanFov, structAt, mode, openApproach, setSlice, clearCorridor, minor, openR, schedule, buildTube };
+  window.NA = { pick, moved, opPoint, THINGS, S, G, gear, follow, opening, setOpening, playOpening, setDepth,  KB, gl, cv, draw, pickPass, capHit, hitMesh, rayAt, camVecs, lookFrom, setPose, poseM, tableView, scopeView, roll, orbit, tanFov, structAt, mode, openApproach, setSlice, clearCorridor, minor, openR, schedule, buildTube };
 }
 renderTicks(); resize(); showMode(); setView('split'); placeSearch(); boot();
 }
