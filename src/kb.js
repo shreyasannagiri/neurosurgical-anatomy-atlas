@@ -283,6 +283,29 @@ var KB = (function () {
     ['Deep brain stimulation', ['stn', 'gpi', 'vim']]
   ];
 
+  // Head position on the operating table, one per approach: [turn, flex, vertex, table, body, seat, source]
+  // turn: how far the face is turned from face-up (+ toward the patient's left, 180 = face down). flex: + chin up (extended), - chin down (flexed).
+  // vertex: + top of the head up, - down. table: head end of the table raised. body: roll of the trunk. seat: where the surgeon sits.
+  // source: a page means Rhoton gives the angle there (one-volume PDF); 'q' means Rhoton or the approach text gives the position in words and the number is a typical setting; '' means standard practice, not Rhoton.
+  const POSE = {
+    kocher: [0, 0, 0, 30, 0, 'head', ''], frazier: [180, -10, 0, 10, 180, 'head', ''], stn: [0, 0, 0, 20, 0, 'head', ''], gpi: [0, 0, 0, 20, 0, 'head', ''], vim: [0, 0, 0, 20, 0, 'head', ''],
+    transcallosal: [0, 0, 0, 25, 0, 'head', '666'], antcortical: [15, 0, 0, 20, 0, 'head', 'q'], antfrontal: [0, 0, 0, 10, 0, 'head', '677'],
+    postcortical: [140, 0, 0, 20, 120, 'head', 'q'], postcallosal: [140, 0, 0, 20, 120, 'head', 'q'], occtent: [-130, -10, 0, 20, -115, 'behind', 'q'], sci: [135, -25, 0, 25, 115, 'behind', 'q'],
+    pterional: [30, 12, 0, 10, 0, 'head', '697'], orbitozygomatic: [35, 15, 0, 10, 0, 'head', 'q'], transcavernous: [30, 15, 0, 10, 0, 'head', 'q'], subfrontal: [0, 15, 0, 10, 0, 'head', 'q'], orbitofrontal: [0, 15, 0, 10, 0, 'head', 'q'],
+    lateralorbit: [45, 0, 0, 10, 0, 'head', 'q'], medialorbit: [0, 0, 0, 10, 0, 'front', 'q'], transmaxorbit: [0, 15, 0, 10, 0, 'front', 'q'],
+    sah: [70, 0, -10, 10, 20, 'head', 'q'], subtemporal: [90, 0, -10, 10, 60, 'head', 'q'], anttemporal: [45, 12, 0, 10, 15, 'head', '698'], subtempchoroidal: [70, 0, 0, 10, 25, 'head', '700'],
+    endonasal: [-10, 10, 0, 15, 0, 'front', 'q'], sublabial: [-10, 10, 0, 15, 0, 'front', 'q'], transseptal: [-10, 10, 0, 15, 0, 'front', 'q'], transsphenclivus: [-10, 10, 0, 15, 0, 'front', 'q'],
+    transoral: [0, 15, 0, 10, 0, 'front', 'q'], transmaxclivus: [0, 12, 0, 10, 0, 'front', 'q'], transcervical: [20, 25, 0, 10, 0, 'front', 'q'], transbasal: [0, 0, 0, 10, 0, 'head', 'q'], extfrontal: [0, 0, 0, 10, 0, 'head', 'q'],
+    retrosigmoid: [-120, -10, 0, 20, -110, 'behind', 'q'], suprameatal: [-120, -10, 0, 20, -110, 'behind', 'q'], suboccipital: [135, -20, 0, 20, 115, 'behind', 'q'],
+    presigmoid: [100, 0, 0, 15, 90, 'behind', 'q'], middlefossa: [85, 0, 0, 10, 30, 'head', 'q'], antpetrosal: [85, 0, -12, 10, 40, 'head', 'q'], translabyrinthine: [70, 0, 0, 10, 15, 'behind', 'q'], transcochlear: [70, 0, 0, 10, 15, 'behind', 'q'],
+    preauricular: [60, 0, 0, 10, 15, 'head', 'q'], postauricular: [70, 0, 0, 10, 20, 'behind', 'q'],
+    farlateral: [125, -10, 0, 20, 110, 'behind', 'q'], transcondylar: [125, -10, 0, 20, 110, 'behind', 'q'], supracondylar: [125, -10, 0, 20, 110, 'behind', 'q'], paracondylar: [125, -10, 0, 20, 110, 'behind', 'q'],
+  };
+  // Positions to try away from an approach
+  const POSES = {
+    supine: ['Face up', [0, 0, 0, 10, 0, 'head']], turned: ['Turned', [45, 10, 0, 10, 15, 'head']], lateral: ['Lateral', [90, 0, 0, 15, 90, 'head']], threeq: ['¾ prone', [130, -10, 0, 20, 115, 'behind']], prone: ['Prone', [180, -20, 0, 15, 180, 'head']], sitting: ['Sitting', [0, -20, 0, 75, 0, 'behind']],
+  };
+
   var QUIZ = [
     ['cortex', 'Gyri & lobes', function (s) { return s.sys === 'cortex'; }],
     ['deep', 'Deep brain', function (s) { return ['basal', 'thal', 'limbic', 'hypo', 'vent', 'tracts', 'brainstem'].indexOf(s.sys) >= 0; }],
@@ -291,5 +314,5 @@ var KB = (function () {
     ['all', 'Everything', function () { return true; }]
   ];
 
-  return { SYS: SYS, LAYERS: LAYERS, LOBE_TINT: LOBE_TINT, spl: spl, pretty: pretty, info: info, APPROACHES: APPROACHES, GROUPS: GROUPS, TARGET: TARGET, QUIZ: QUIZ };
+  return { SYS: SYS, LAYERS: LAYERS, LOBE_TINT: LOBE_TINT, spl: spl, pretty: pretty, info: info, APPROACHES: APPROACHES, GROUPS: GROUPS, TARGET: TARGET, POSE: POSE, POSES: POSES, QUIZ: QUIZ };
 })();

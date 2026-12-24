@@ -12,7 +12,7 @@ window.AP = (() => {
   const SHORT = [[/^postcommunicating.*posterior cerebral.*/i, 'P2'], [/^precommunicating.*posterior cerebral.*/i, 'P1'], [/^insular part.*/i, 'MCA (M2)'], [/^sphenoid part.*/i, 'MCA (M1)'], [/^posterior inferior cerebellar artery/i, 'PICA'], [/^anterior inferior cerebellar artery/i, 'AICA'], [/^superior cerebellar artery/i, 'SCA'], [/^anterior cerebral artery/i, 'ACA'], [/^posterior communicating artery/i, 'PCom'], [/^anterior communicating artery/i, 'ACom'], [/^internal carotid artery/i, 'Internal carotid'], [/^(inferior|superior) branch of oculomotor.*/i, 'Oculomotor nerve'], [/^vestibule and.*/i, 'Semicircular canals'], [/^great cerebral vein/i, 'Vein of Galen'], [/^adenohypophysis/i, 'Pituitary gland'], [/^pineal body/i, 'Pineal gland'], [/temporal horn/i, 'Temporal horn'], [/^lateral posterior thal.*/i, 'Lateral posterior nucleus']];
   const KEEP = new Set(['artery', 'vein', 'nerve', 'ear', 'eye']);
   const size = (w, h) => { cv.width = w; cv.height = h; G.W = w; G.H = h; };
-  const aim = (d, t, width) => { G.cam.yaw = Math.atan2(d[0], d[1]); G.cam.pitch = Math.max(-1.5, Math.min(1.5, Math.asin(Math.max(-1, Math.min(1, d[2]))))); G.cam.t = t; G.cam.dist = width / 2 / (NA.tanFov() * (G.W / G.H)); };
+  const aim = (d, t, width) => { NA.lookFrom(d, [0, 0, 1]); G.cam.t = t; G.cam.dist = width / 2 / (NA.tanFov() * (G.W / G.H)); };
   const proj = p => { const v = NA.camVecs(), d = sub(p, v.eye), z = dot(d, v.fwd), t = NA.tanFov(); return [W / 2 + dot(d, v.right) / z / t * H / 2, H / 2 - dot(d, v.up) / z / t * H / 2]; };
   function names(a, cut) {
     size(W, H); const any = NA.pickPass(), pw = G.pickW, ph = G.pickH, buf = new Uint8Array(pw * ph * 4);
